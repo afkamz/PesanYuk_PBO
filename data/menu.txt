@@ -8,5 +8,5 @@ D002;Minuman;Es Jeruk Peras;8000;M
 D003;Minuman;Kopi Susu Gula Aren;18000;L
 D004;Minuman;Matcha Latte;20000;L
 D005;Minuman;Air Mineral;4000;M
-M006;Makanan;Sate Ayam Madura;30000;Sedang
 D006;Minuman;Jus Alpukat Kocok;15000;L
+M007;Makanan;kwetiau sosis;27000;Biasa

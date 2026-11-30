@@ -45,6 +45,7 @@ public class KasirViewPanel extends JPanel {
     private JPanel mejaStatusBox;
     private JLabel lblMejaInfo;
     private BadgeLabel lblMejaStatus;
+    private JTextField txtNamaPemesan;
 
     // Filter & Search
     private SearchField txtSearchMenu;
@@ -191,7 +192,7 @@ public class KasirViewPanel extends JPanel {
         PrimaryButton btnCariMeja = new PrimaryButton("Cari meja", 10);
         btnCariMeja.setIcon(VectorIcons.getSearchIcon(13, Color.WHITE));
         btnCariMeja.setIconTextGap(6);
-        btnCariMeja.setPreferredSize(new Dimension(110, 34));
+        btnCariMeja.setPreferredSize(new Dimension(120, 34));
         btnCariMeja.addActionListener(e -> alokasikanMejaOtomatis());
 
         // Box Info Meja Otomatis Hijau
@@ -248,14 +249,22 @@ public class KasirViewPanel extends JPanel {
     }
 
     private JButton createMiniStepperBtn(String text) {
-        JButton btn = new JButton(text);
+        JButton btn = new JButton();
         btn.setFont(UITheme.FONT_BOLD);
         btn.setForeground(UITheme.TEXT_DARK);
+        btn.setMargin(new Insets(0, 0, 0, 0));
         btn.setContentAreaFilled(false);
         btn.setBorderPainted(false);
         btn.setFocusPainted(false);
         btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btn.setPreferredSize(new Dimension(24, 24));
+        if ("+".equals(text)) {
+            btn.setIcon(VectorIcons.getPlusIcon(11, UITheme.TEXT_DARK));
+        } else if ("-".equals(text)) {
+            btn.setIcon(VectorIcons.getMinusIcon(11, UITheme.TEXT_DARK));
+        } else {
+            btn.setText(text);
+        }
         return btn;
     }
 
@@ -482,7 +491,26 @@ public class KasirViewPanel extends JPanel {
         JPanel headerBox = new JPanel(new BorderLayout(0, 10));
         headerBox.setOpaque(false);
         headerBox.add(cartHeader, BorderLayout.NORTH);
-        headerBox.add(sepTop, BorderLayout.SOUTH);
+        headerBox.add(sepTop, BorderLayout.CENTER);
+
+        // Input Atas Nama Pemesan
+        JPanel pemesanBox = new JPanel(new BorderLayout(0, 4));
+        pemesanBox.setOpaque(false);
+        JLabel lblPemesan = new JLabel("Atas Nama Pemesan:");
+        lblPemesan.setFont(UITheme.FONT_SMALL);
+        lblPemesan.setForeground(UITheme.TEXT_MUTED);
+
+        txtNamaPemesan = new JTextField();
+        txtNamaPemesan.setFont(UITheme.FONT_REGULAR);
+        txtNamaPemesan.setPreferredSize(new Dimension(0, 34));
+        txtNamaPemesan.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(UITheme.BORDER_DARK, 1, true),
+                new EmptyBorder(4, 10, 4, 10)));
+        txtNamaPemesan.setToolTipText("Masukkan nama pemesan");
+
+        pemesanBox.add(lblPemesan, BorderLayout.NORTH);
+        pemesanBox.add(txtNamaPemesan, BorderLayout.CENTER);
+        headerBox.add(pemesanBox, BorderLayout.SOUTH);
 
         cartCard.add(headerBox, BorderLayout.NORTH);
 
@@ -535,11 +563,11 @@ public class KasirViewPanel extends JPanel {
         cartFooter.add(totalRow);
         cartFooter.add(Box.createRigidArea(new Dimension(0, 16)));
 
-        // Tombol Bayar Sekarang (Oranye Emas) & Batal (Outline)
-        btnBayar = new PrimaryButton("Bayar Sekarang", 12);
+        // Tombol Buat Pesanan (Oranye Emas) & Batal (Outline)
+        btnBayar = new PrimaryButton("Buat Pesanan", 12);
         btnBayar.setPreferredSize(new Dimension(280, 42));
         btnBayar.setMaximumSize(new Dimension(Short.MAX_VALUE, 42));
-        btnBayar.addActionListener(e -> bukaDialogPembayaran());
+        btnBayar.addActionListener(e -> buatPesananBaru());
 
         SecondaryButton btnBatal = new SecondaryButton("Batal", 12);
         btnBatal.setPreferredSize(new Dimension(280, 38));
@@ -722,13 +750,21 @@ public class KasirViewPanel extends JPanel {
                 lblMejaStatus.setText("Pilih Meja");
             }
             keranjang.clear();
+            txtNamaPemesan.setText("");
             updateCartSummary();
         }
     }
 
-    private void bukaDialogPembayaran() {
+    private void buatPesananBaru() {
         if (keranjang.isEmpty()) {
             JOptionPane.showMessageDialog(this, "Keranjang masih kosong!", "Perhatian", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+
+        String namaPemesan = txtNamaPemesan.getText().trim();
+        if (namaPemesan.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "Masukkan nama pemesan terlebih dahulu!", "Perhatian", JOptionPane.WARNING_MESSAGE);
+            txtNamaPemesan.requestFocusInWindow();
             return;
         }
 
@@ -737,47 +773,32 @@ public class KasirViewPanel extends JPanel {
             if (mejaTerpilih == null) return;
         }
 
-        double tempSubtotal = 0;
-        for (Map.Entry<MenuItem, Integer> e : keranjang.entrySet()) {
-            tempSubtotal += e.getKey().hitungHarga(e.getValue());
-        }
-        final double finalSubtotal = tempSubtotal;
-        final double finalTotal = finalSubtotal + (finalSubtotal * 0.10);
-
-        Window parentWindow = SwingUtilities.getWindowAncestor(this);
-        PaymentDialog dialog = new PaymentDialog(parentWindow, finalTotal, mejaTerpilih, new PaymentDialog.PaymentCallback() {
-            @Override
-            public void onPaymentSuccess(Pembayaran pembayaran) {
-                prosesTransaksiSelesai(pembayaran, finalSubtotal, finalTotal);
-            }
-        });
-        dialog.setVisible(true);
-    }
-
-    private void prosesTransaksiSelesai(Pembayaran pembayaran, double subtotal, double total) {
         try {
-            Order order = new Order("ORD-" + System.currentTimeMillis() % 10000, jumlahTamu, mejaTerpilih);
-
+            Order order = new Order(orderManager.generateNextOrderId(), namaPemesan, jumlahTamu, mejaTerpilih);
             for (Map.Entry<MenuItem, Integer> e : keranjang.entrySet()) {
                 order.tambahItem(e.getKey(), e.getValue());
             }
 
-            Transaksi trx = orderManager.prosesBayar(order, pembayaran);
+            orderManager.tambahPesananAktif(order);
 
             try {
-                FileHandler.simpanTransaksi(orderManager.getRiwayatTransaksi());
                 FileHandler.simpanMeja(mejaManager.getDaftarMeja());
+                FileHandler.simpanPesananAktif(orderManager.getDaftarPesananAktif());
             } catch (IOException ex) {
-                System.err.println("Gagal simpan data: " + ex.getMessage());
+                System.err.println("Gagal simpan data pesanan/meja: " + ex.getMessage());
             }
 
-            Window parentWindow = SwingUtilities.getWindowAncestor(this);
-            ReceiptDialog receiptDialog = new ReceiptDialog(parentWindow, trx);
-            receiptDialog.setVisible(true);
+            JOptionPane.showMessageDialog(this,
+                    String.format("Pesanan %s atas nama '%s' (Meja #%d) berhasil dibuat!\nSilakan selesaikan pembayaran di menu Pembayaran.",
+                            order.getIdOrder(), order.getNamaPemesan(), mejaTerpilih.getNomor()),
+                    "Pesanan Dibuat",
+                    JOptionPane.INFORMATION_MESSAGE);
 
             keranjang.clear();
+            txtNamaPemesan.setText("");
             mejaTerpilih = null;
             lblMejaInfo.setText("Belum pilih meja");
+            lblMejaStatus.setColors(Color.WHITE, UITheme.STATUS_SUCCESS_FG);
             lblMejaStatus.setText("Pilih Meja");
             updateCartSummary();
 

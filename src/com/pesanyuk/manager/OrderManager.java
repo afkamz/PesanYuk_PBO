@@ -20,15 +20,39 @@ import java.util.List;
  */
 public class OrderManager {
     private ArrayList<Transaksi> riwayatTransaksi;
+    private ArrayList<Order> pesananAktif;
     private MejaManager mejaManager;
     private int orderCounter;
     private int transaksiCounter;
 
     public OrderManager(MejaManager mejaManager) {
         this.riwayatTransaksi = new ArrayList<>();
+        this.pesananAktif = new ArrayList<>();
         this.mejaManager = mejaManager;
         this.orderCounter = 1;
         this.transaksiCounter = 1;
+    }
+
+    public String generateNextOrderId() {
+        return String.format("ORD-%03d", orderCounter++);
+    }
+
+    /**
+     * Menyimpan pesanan baru yang sudah dibuat ke daftar pesanan aktif (belum dibayar).
+     * Meja tetap berstatus terpakai sampai pesanan dibayar atau dibatalkan.
+     */
+    public void tambahPesananAktif(Order order) throws InputTidakValidException {
+        if (order == null) {
+            throw new InputTidakValidException("Order tidak boleh null.");
+        }
+        if (order.getDaftarItem().isEmpty()) {
+            throw new InputTidakValidException("Pesanan belum memiliki item menu.");
+        }
+        pesananAktif.add(order);
+    }
+
+    public List<Order> getDaftarPesananAktif() {
+        return Collections.unmodifiableList(pesananAktif);
     }
 
     /**
@@ -53,8 +77,11 @@ public class OrderManager {
      * Membatalkan order sebelum dibayar dan mengembalikan status meja menjadi kosong.
      */
     public void batalkanOrder(Order order) {
-        if (order != null && order.getMeja() != null) {
-            mejaManager.kosongkanMeja(order.getMeja().getNomor());
+        if (order != null) {
+            pesananAktif.remove(order);
+            if (order.getMeja() != null) {
+                mejaManager.kosongkanMeja(order.getMeja().getNomor());
+            }
         }
     }
 
@@ -105,8 +132,9 @@ public class OrderManager {
                 pembayaran.getDetailPembayaran()
         );
 
-        // Tambah ke riwayat transaksi
+        // Tambah ke riwayat transaksi & hapus dari pesanan aktif
         riwayatTransaksi.add(transaksi);
+        pesananAktif.remove(order);
 
         // Kosongkan meja restoran kembali
         mejaManager.kosongkanMeja(order.getMeja().getNomor());
@@ -116,6 +144,51 @@ public class OrderManager {
 
     public List<Transaksi> getRiwayatTransaksi() {
         return Collections.unmodifiableList(riwayatTransaksi);
+    }
+
+    /**
+     * Memuat riwayat transaksi dari file dan menyesuaikan counter ID transaksi.
+     */
+    public void muatRiwayatTransaksi(List<Transaksi> daftar) {
+        riwayatTransaksi.clear();
+        if (daftar != null) {
+            riwayatTransaksi.addAll(daftar);
+            transaksiCounter = Math.max(transaksiCounter, daftar.size() + 1);
+            for (Transaksi t : daftar) {
+                String id = t.getIdTransaksi();
+                int lastDash = id.lastIndexOf('-');
+                if (lastDash != -1 && lastDash + 1 < id.length()) {
+                    try {
+                        int num = Integer.parseInt(id.substring(lastDash + 1));
+                        if (num >= transaksiCounter) {
+                            transaksiCounter = num + 1;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
+    }
+
+    /**
+     * Memuat daftar pesanan aktif (belum dibayar) dari file dan menyesuaikan counter ID order.
+     */
+    public void muatPesananAktif(List<Order> daftar) {
+        pesananAktif.clear();
+        if (daftar != null) {
+            pesananAktif.addAll(daftar);
+            for (Order o : daftar) {
+                String id = o.getIdOrder();
+                int lastDash = id.lastIndexOf('-');
+                if (lastDash != -1 && lastDash + 1 < id.length()) {
+                    try {
+                        int num = Integer.parseInt(id.substring(lastDash + 1));
+                        if (num >= orderCounter) {
+                            orderCounter = num + 1;
+                        }
+                    } catch (NumberFormatException ignored) {}
+                }
+            }
+        }
     }
 
     public Transaksi cariTransaksi(String idTransaksi) {

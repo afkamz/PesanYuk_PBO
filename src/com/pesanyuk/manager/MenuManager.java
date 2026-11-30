@@ -88,6 +88,32 @@ public class MenuManager {
     }
 
     /**
+     * Menghasilkan ID menu berikutnya secara otomatis berdasarkan kategori.
+     * Makanan: M001, M002, ... | Minuman: D001, D002, ...
+     */
+    public String generateNextId(boolean isMakanan) {
+        String prefix = isMakanan ? "M" : "D";
+        int maxNum = 0;
+
+        for (MenuItem item : daftarMenu) {
+            String id = item.getId();
+            if (id != null && id.toUpperCase().startsWith(prefix)) {
+                String numPart = id.substring(prefix.length()).trim();
+                try {
+                    int num = Integer.parseInt(numPart);
+                    if (num > maxNum) {
+                        maxNum = num;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // Abaikan ID dengan format kustom non-numerik
+                }
+            }
+        }
+
+        return String.format("%s%03d", prefix, maxNum + 1);
+    }
+
+    /**
      * Data menu awal restoran PesanYuk.
      */
     public void inisialisasiMenuDefault() {

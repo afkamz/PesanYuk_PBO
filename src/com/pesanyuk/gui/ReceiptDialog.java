@@ -61,7 +61,7 @@ public class ReceiptDialog extends JDialog {
         titleBox.add(Box.createRigidArea(new Dimension(0, 2)));
         titleBox.add(lblSub);
 
-        JLabel btnClose = new JLabel("✕", SwingConstants.CENTER) {
+        JLabel btnClose = new JLabel(VectorIcons.getCloseIcon(11, UITheme.TEXT_MUTED), SwingConstants.CENTER) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -73,8 +73,6 @@ public class ReceiptDialog extends JDialog {
             }
         };
         btnClose.setPreferredSize(new Dimension(30, 30));
-        btnClose.setFont(new Font("Segoe UI", Font.BOLD, 13));
-        btnClose.setForeground(UITheme.TEXT_MUTED);
         btnClose.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnClose.addMouseListener(new MouseAdapter() {
             @Override
@@ -130,10 +128,12 @@ public class ReceiptDialog extends JDialog {
         String timeStr = transaksi.getWaktu().format(DateTimeFormatter.ofPattern("dd MMM yyyy, HH.mm"));
         String noMejaStr = transaksi.getOrder() != null && transaksi.getOrder().getMeja() != null
                 ? "Meja " + transaksi.getOrder().getMeja().getNomor() : "Meja -";
+        String atasNamaStr = transaksi.getOrder() != null && transaksi.getOrder().getNamaPemesan() != null
+                ? "A/n: " + transaksi.getOrder().getNamaPemesan() : "A/n: Tamu";
 
         paperReceipt.add(createReceiptTwoColRow(transaksi.getIdTransaksi(), timeStr));
         paperReceipt.add(Box.createRigidArea(new Dimension(0, 4)));
-        paperReceipt.add(createReceiptTwoColRow(noMejaStr, "Kasir Fulan"));
+        paperReceipt.add(createReceiptTwoColRow(noMejaStr, atasNamaStr));
         paperReceipt.add(Box.createRigidArea(new Dimension(0, 8)));
 
         JSeparator sep2 = new JSeparator();

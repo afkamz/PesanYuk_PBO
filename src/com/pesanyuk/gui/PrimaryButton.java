@@ -28,6 +28,7 @@ public class PrimaryButton extends JButton {
     private void init() {
         setFont(UITheme.FONT_BOLD);
         setForeground(Color.WHITE);
+        setMargin(new Insets(0, 12, 0, 12));
         setContentAreaFilled(false);
         setFocusPainted(false);
         setBorderPainted(false);

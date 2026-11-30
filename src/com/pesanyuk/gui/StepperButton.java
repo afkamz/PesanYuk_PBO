@@ -12,14 +12,23 @@ public class StepperButton extends JButton {
     private boolean isHovered = false;
 
     public StepperButton(String text) {
-        super(text);
+        super();
         setFont(new Font("Segoe UI", Font.BOLD, 14));
         setForeground(UITheme.TEXT_DARK);
+        setMargin(new Insets(0, 0, 0, 0));
         setContentAreaFilled(false);
         setFocusPainted(false);
         setBorderPainted(false);
         setCursor(new Cursor(Cursor.HAND_CURSOR));
         setPreferredSize(new Dimension(28, 28));
+
+        if ("+".equals(text)) {
+            setIcon(VectorIcons.getPlusIcon(12, UITheme.TEXT_DARK));
+        } else if ("-".equals(text)) {
+            setIcon(VectorIcons.getMinusIcon(12, UITheme.TEXT_DARK));
+        } else {
+            setText(text);
+        }
 
         addMouseListener(new MouseAdapter() {
             @Override

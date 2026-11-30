@@ -86,7 +86,7 @@ public class PaymentDialog extends JDialog {
         titleBox.add(lblSub);
 
         // Tombol Silang (X) Bulat Abu-abu
-        JLabel btnClose = new JLabel("✕", SwingConstants.CENTER) {
+        JLabel btnClose = new JLabel(VectorIcons.getCloseIcon(12, UITheme.TEXT_MUTED), SwingConstants.CENTER) {
             @Override
             protected void paintComponent(Graphics g) {
                 Graphics2D g2 = (Graphics2D) g.create();
@@ -98,8 +98,6 @@ public class PaymentDialog extends JDialog {
             }
         };
         btnClose.setPreferredSize(new Dimension(32, 32));
-        btnClose.setFont(new Font("Segoe UI", Font.BOLD, 14));
-        btnClose.setForeground(UITheme.TEXT_MUTED);
         btnClose.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnClose.addMouseListener(new MouseAdapter() {
             @Override

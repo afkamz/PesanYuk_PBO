@@ -4,7 +4,6 @@ import com.pesanyuk.exception.MenuNotFoundException;
 import com.pesanyuk.manager.MenuManager;
 import com.pesanyuk.model.Makanan;
 import com.pesanyuk.model.MenuItem;
-import com.pesanyuk.model.Minuman;
 import com.pesanyuk.util.FileHandler;
 
 import java.awt.*;
@@ -18,18 +17,23 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
 /**
- * Tampilan Kelola Menu Admin persis seperti Mockup Figma Gambar/admin/riwayat (1).png:
- * - Banner gelap atas bertuliskan "ADMIN"
- * - Header: Judul "Kelola Menu", Subtitle "Kelola daftar makanan dan minuman restoran"
- *   serta tombol "+ Tambah menu" warna gelap (#262D35) di sisi kanan
- * - Card tabel putih dengan search bar "Cari id atau menu..."
- * - Kolom: Id (pill badge cream), Nama, Kategori, Harga, Aksi (Edit pensil & Hapus sampah)
+ * Tampilan Kelola Menu Admin berbentuk Grid Kartu (seperti Kasir)
+ * dengan tetap mempertahankan seluruh fitur admin:
+ * - Pencarian by ID, Nama, atau Kategori + Filter Kategori (Semua, Makanan, Minuman)
+ * - Tombol "+ Tambah menu"
+ * - Kartu menu berisi ID badge, thumbnail kategori, nama, harga, badge kategori,
+ *   serta tombol aksi Edit (pensil hijau) dan Hapus (sampah merah).
  */
 public class AdminMenuViewPanel extends JPanel {
 
     private MenuManager menuManager;
     private SearchField txtSearch;
-    private JPanel tableBody;
+    private JPanel menuGridContainer;
+    private String selectedCategory = "Semua";
+
+    private JButton btnFilterSemua;
+    private JButton btnFilterMakanan;
+    private JButton btnFilterMinuman;
 
     public AdminMenuViewPanel(MenuManager menuManager) {
         this.menuManager = menuManager;
@@ -108,6 +112,7 @@ public class AdminMenuViewPanel extends JPanel {
         };
         btnTambahMenu.setFont(UITheme.FONT_BOLD);
         btnTambahMenu.setForeground(Color.WHITE);
+        btnTambahMenu.setMargin(new Insets(0, 12, 0, 12));
         btnTambahMenu.setContentAreaFilled(false);
         btnTambahMenu.setBorderPainted(false);
         btnTambahMenu.setFocusPainted(false);
@@ -120,86 +125,119 @@ public class AdminMenuViewPanel extends JPanel {
 
         mainContent.add(headerPanel, BorderLayout.NORTH);
 
-        // --- 3. MAIN CARD TABEL MENU ---
+        // --- 3. MAIN CARD GRID MENU ---
         RoundedPanel cardPanel = new RoundedPanel(20, Color.WHITE, UITheme.BORDER_COLOR, 1);
-        cardPanel.setLayout(new BorderLayout(0, 14));
+        cardPanel.setLayout(new BorderLayout(0, 16));
         cardPanel.setBorder(new EmptyBorder(18, 20, 18, 20));
 
-        // Search Bar
-        txtSearch = new SearchField("Cari id atau menu...");
-        txtSearch.setPreferredSize(new Dimension(320, 38));
-        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
-            public void insertUpdate(DocumentEvent e) { refreshTable(); }
-            public void removeUpdate(DocumentEvent e) { refreshTable(); }
-            public void changedUpdate(DocumentEvent e) { refreshTable(); }
-        });
-        cardPanel.add(txtSearch, BorderLayout.NORTH);
+        // Top Filter Bar: Search + Tabs Kategori
+        cardPanel.add(buildFilterBar(), BorderLayout.NORTH);
 
-        // Table Header & Body
-        JPanel tableContainer = new JPanel(new BorderLayout());
-        tableContainer.setOpaque(false);
+        // Grid Menu Container (4 Kolom)
+        menuGridContainer = new JPanel(new GridLayout(0, 4, 16, 16));
+        menuGridContainer.setBackground(Color.WHITE);
 
-        JPanel tableHeader = buildTableHeader();
+        JPanel gridWrapper = new JPanel(new BorderLayout());
+        gridWrapper.setBackground(Color.WHITE);
+        gridWrapper.add(menuGridContainer, BorderLayout.NORTH);
 
-        tableBody = new JPanel();
-        tableBody.setLayout(new BoxLayout(tableBody, BoxLayout.Y_AXIS));
-        tableBody.setBackground(Color.WHITE);
-
-        JScrollPane scrollPane = new JScrollPane(tableBody);
+        JScrollPane scrollPane = new JScrollPane(gridWrapper);
         scrollPane.setBorder(null);
         scrollPane.setOpaque(false);
         scrollPane.getViewport().setOpaque(false);
-        scrollPane.getVerticalScrollBar().setUnitIncrement(14);
-        scrollPane.setColumnHeaderView(tableHeader);
+        scrollPane.getVerticalScrollBar().setUnitIncrement(16);
 
-        tableContainer.add(scrollPane, BorderLayout.CENTER);
-        cardPanel.add(tableContainer, BorderLayout.CENTER);
+        cardPanel.add(scrollPane, BorderLayout.CENTER);
 
         mainContent.add(cardPanel, BorderLayout.CENTER);
 
         add(mainContent, BorderLayout.CENTER);
     }
 
-    private JPanel buildTableHeader() {
-        JPanel header = new JPanel(new GridBagLayout());
-        header.setBackground(new Color(0xF9, 0xFA, 0xFB));
-        header.setPreferredSize(new Dimension(0, 38));
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UITheme.BORDER_COLOR),
-                new EmptyBorder(8, 14, 8, 14)));
+    private JPanel buildFilterBar() {
+        JPanel panel = new JPanel(new BorderLayout(14, 0));
+        panel.setOpaque(false);
 
-        String[] cols = {"Id", "Nama", "Kategori", "Harga", "Aksi"};
-        double[] weights = {0.14, 0.36, 0.22, 0.18, 0.10};
+        // Search Input Field
+        txtSearch = new SearchField("Cari id atau menu...");
+        txtSearch.setPreferredSize(new Dimension(300, 38));
+        txtSearch.getDocument().addDocumentListener(new DocumentListener() {
+            public void insertUpdate(DocumentEvent e) { refreshTable(); }
+            public void removeUpdate(DocumentEvent e) { refreshTable(); }
+            public void changedUpdate(DocumentEvent e) { refreshTable(); }
+        });
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(0, 4, 0, 4);
+        // Category Pill Tabs (Semua | Makanan | Minuman)
+        RoundedPanel tabsContainer = new RoundedPanel(12, new Color(0xF3, 0xF4, 0xF6));
+        tabsContainer.setLayout(new FlowLayout(FlowLayout.CENTER, 4, 4));
 
-        for (int i = 0; i < cols.length; i++) {
-            gbc.gridx = i;
-            gbc.weightx = weights[i];
-            JLabel lbl = new JLabel(cols[i]);
-            lbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
-            lbl.setForeground(UITheme.TEXT_MUTED);
-            if (i == cols.length - 1) {
-                lbl.setHorizontalAlignment(SwingConstants.CENTER);
-            } else {
-                lbl.setHorizontalAlignment(SwingConstants.LEFT);
+        btnFilterSemua = createFilterTab("Semua");
+        btnFilterMakanan = createFilterTab("Makanan");
+        btnFilterMinuman = createFilterTab("Minuman");
+
+        updateFilterTabStyles();
+
+        tabsContainer.add(btnFilterSemua);
+        tabsContainer.add(btnFilterMakanan);
+        tabsContainer.add(btnFilterMinuman);
+
+        panel.add(txtSearch, BorderLayout.WEST);
+        panel.add(tabsContainer, BorderLayout.EAST);
+
+        return panel;
+    }
+
+    private JButton createFilterTab(String category) {
+        JButton btn = new JButton(category) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                boolean active = selectedCategory.equals(category);
+                if (active) {
+                    Graphics2D g2 = (Graphics2D) g.create();
+                    g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                    g2.setColor(Color.WHITE);
+                    g2.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                    g2.setColor(UITheme.PRIMARY_ORANGE);
+                    g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                    g2.dispose();
+                }
+                super.paintComponent(g);
             }
-            header.add(lbl, gbc);
-        }
+        };
+        btn.setFont(UITheme.FONT_BOLD);
+        btn.setMargin(new Insets(6, 16, 6, 16));
+        btn.setContentAreaFilled(false);
+        btn.setBorderPainted(false);
+        btn.setFocusPainted(false);
+        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        btn.addActionListener(e -> {
+            selectedCategory = category;
+            updateFilterTabStyles();
+            refreshTable();
+        });
+        return btn;
+    }
 
-        return header;
+    private void updateFilterTabStyles() {
+        JButton[] btns = {btnFilterSemua, btnFilterMakanan, btnFilterMinuman};
+        String[] cats = {"Semua", "Makanan", "Minuman"};
+        for (int i = 0; i < btns.length; i++) {
+            boolean active = selectedCategory.equals(cats[i]);
+            btns[i].setForeground(active ? UITheme.PRIMARY_ORANGE : UITheme.TEXT_MUTED);
+            btns[i].repaint();
+        }
     }
 
     public void refreshTable() {
-        tableBody.removeAll();
+        menuGridContainer.removeAll();
         String keyword = txtSearch.getText().trim().toLowerCase();
 
         List<MenuItem> list = menuManager.getDaftarMenu();
-        double[] weights = {0.14, 0.36, 0.22, 0.18, 0.10};
 
         for (MenuItem item : list) {
+            if (!selectedCategory.equals("Semua") && !item.getKategori().equalsIgnoreCase(selectedCategory)) {
+                continue;
+            }
             if (!keyword.isEmpty()) {
                 boolean match = item.getNama().toLowerCase().contains(keyword)
                         || item.getId().toLowerCase().contains(keyword)
@@ -207,64 +245,91 @@ public class AdminMenuViewPanel extends JPanel {
                 if (!match) continue;
             }
 
-            tableBody.add(buildTableRow(item, weights));
+            menuGridContainer.add(buildMenuCard(item));
         }
 
-        tableBody.revalidate();
-        tableBody.repaint();
+        menuGridContainer.revalidate();
+        menuGridContainer.repaint();
     }
 
-    private JPanel buildTableRow(MenuItem item, double[] weights) {
-        JPanel row = new JPanel(new GridBagLayout());
-        row.setBackground(Color.WHITE);
-        row.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(0xF3, 0xF4, 0xF6)),
-                new EmptyBorder(12, 14, 12, 14)));
+    /**
+     * Membangun Kartu Menu Admin berbentuk Grid (gaya Kasir + fitur Edit & Hapus + ID)
+     */
+    private JPanel buildMenuCard(MenuItem item) {
+        boolean isMakanan = item instanceof Makanan;
 
-        GridBagConstraints gbc = new GridBagConstraints();
-        gbc.fill = GridBagConstraints.HORIZONTAL;
-        gbc.insets = new Insets(0, 4, 0, 4);
+        RoundedPanel card = new RoundedPanel(14, Color.WHITE, UITheme.BORDER_COLOR, 1);
+        card.setLayout(new BorderLayout(0, 8));
+        card.setBorder(new EmptyBorder(10, 10, 10, 10));
+        card.setPreferredSize(new Dimension(180, 205));
 
-        // 1. Id (Badge rounded cream)
-        gbc.gridx = 0;
-        gbc.weightx = weights[0];
-        BadgeLabel idBadge = new BadgeLabel(item.getId(), new Color(0xFE, 0xEB, 0xDF), UITheme.TEXT_DARK);
-        JPanel pId = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        pId.setOpaque(false);
-        pId.add(idBadge);
-        row.add(pId, gbc);
+        // 1. Thumbnail Makanan / Minuman + Badge ID di pojok kiri atas
+        JPanel thumbnailPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 8)) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        // 2. Nama
-        gbc.gridx = 1;
-        gbc.weightx = weights[1];
+                Color c1 = isMakanan ? new Color(0xFD, 0xBA, 0x74) : new Color(0xBA, 0xE6, 0xFD);
+                Color c2 = isMakanan ? new Color(0xFB, 0x92, 0x3C) : new Color(0x7D, 0xD3, 0xFC);
+                GradientPaint gp = new GradientPaint(0, 0, c1, getWidth(), getHeight(), c2);
+                g2.setPaint(gp);
+                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+
+                // Siluet piring / gelas
+                g2.setColor(new Color(255, 255, 255, 180));
+                if (isMakanan) {
+                    g2.fillOval(getWidth() / 2 - 28, getHeight() / 2 - 28, 56, 56);
+                    g2.setColor(new Color(0xEA, 0x58, 0x0C, 190));
+                    g2.fillOval(getWidth() / 2 - 20, getHeight() / 2 - 20, 40, 40);
+                } else {
+                    g2.fillRoundRect(getWidth() / 2 - 14, getHeight() / 2 - 24, 28, 48, 8, 8);
+                    g2.setColor(new Color(0x02, 0x84, 0xC7, 190));
+                    g2.fillRoundRect(getWidth() / 2 - 11, getHeight() / 2 - 12, 22, 34, 4, 4);
+                }
+
+                g2.dispose();
+            }
+        };
+        thumbnailPanel.setPreferredSize(new Dimension(0, 95));
+        thumbnailPanel.setOpaque(false);
+
+        BadgeLabel idBadge = new BadgeLabel(item.getId(), new Color(255, 255, 255, 230), UITheme.TEXT_DARK);
+        thumbnailPanel.add(idBadge);
+
+        // 2. Info Menu (Nama & Harga)
+        JPanel infoPanel = new JPanel();
+        infoPanel.setLayout(new BoxLayout(infoPanel, BoxLayout.Y_AXIS));
+        infoPanel.setOpaque(false);
+
         JLabel lblNama = new JLabel(item.getNama());
-        lblNama.setFont(UITheme.FONT_REGULAR);
+        lblNama.setFont(UITheme.FONT_BOLD);
         lblNama.setForeground(UITheme.TEXT_DARK);
-        row.add(lblNama, gbc);
 
-        // 3. Kategori
-        gbc.gridx = 2;
-        gbc.weightx = weights[2];
-        JLabel lblKat = new JLabel(item.getKategori());
-        lblKat.setFont(UITheme.FONT_REGULAR);
-        lblKat.setForeground(UITheme.TEXT_DARK);
-        row.add(lblKat, gbc);
-
-        // 4. Harga
-        gbc.gridx = 3;
-        gbc.weightx = weights[3];
         JLabel lblHarga = new JLabel(UITheme.formatRupiah(item.getHarga()));
         lblHarga.setFont(UITheme.FONT_BOLD);
-        lblHarga.setForeground(UITheme.TEXT_DARK);
-        row.add(lblHarga, gbc);
+        lblHarga.setForeground(UITheme.PRIMARY_ORANGE);
 
-        // 5. Aksi (Icon Pensil Hijau & Icon Sampah Merah)
-        gbc.gridx = 4;
-        gbc.weightx = weights[4];
-        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 0));
+        infoPanel.add(lblNama);
+        infoPanel.add(Box.createRigidArea(new Dimension(0, 3)));
+        infoPanel.add(lblHarga);
+
+        // 3. Bottom Bar: Badge Kategori di Kiri & Aksi Edit / Hapus di Kanan
+        JPanel bottomBar = new JPanel(new BorderLayout());
+        bottomBar.setOpaque(false);
+
+        BadgeLabel catBadge = new BadgeLabel(
+                item.getKategori(),
+                isMakanan ? UITheme.BADGE_MAKANAN_BG : UITheme.BADGE_MINUMAN_BG,
+                isMakanan ? UITheme.BADGE_MAKANAN_FG : UITheme.BADGE_MINUMAN_FG
+        );
+
+        JPanel actionPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actionPanel.setOpaque(false);
 
         JLabel btnEdit = new JLabel(VectorIcons.getEditIcon(16, UITheme.EDIT_FG));
+        btnEdit.setToolTipText("Edit menu");
         btnEdit.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnEdit.addMouseListener(new MouseAdapter() {
             @Override
@@ -274,6 +339,7 @@ public class AdminMenuViewPanel extends JPanel {
         });
 
         JLabel btnDelete = new JLabel(VectorIcons.getTrashIcon(16, UITheme.DANGER_FG));
+        btnDelete.setToolTipText("Hapus menu");
         btnDelete.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnDelete.addMouseListener(new MouseAdapter() {
             @Override
@@ -284,9 +350,15 @@ public class AdminMenuViewPanel extends JPanel {
 
         actionPanel.add(btnEdit);
         actionPanel.add(btnDelete);
-        row.add(actionPanel, gbc);
 
-        return row;
+        bottomBar.add(catBadge, BorderLayout.WEST);
+        bottomBar.add(actionPanel, BorderLayout.EAST);
+
+        card.add(thumbnailPanel, BorderLayout.NORTH);
+        card.add(infoPanel, BorderLayout.CENTER);
+        card.add(bottomBar, BorderLayout.SOUTH);
+
+        return card;
     }
 
     private void bukaDialogForm(MenuItem itemToEdit) {

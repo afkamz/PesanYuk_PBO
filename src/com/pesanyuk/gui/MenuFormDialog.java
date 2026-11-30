@@ -49,6 +49,8 @@ public class MenuFormDialog extends JDialog {
         initComponents();
         if (itemToEdit != null) {
             populateData();
+        } else {
+            txtId.setText(menuManager.generateNextId(true));
         }
     }
 
@@ -94,18 +96,31 @@ public class MenuFormDialog extends JDialog {
         rbMakanan.setBackground(Color.WHITE);
         rbMinuman.setBackground(Color.WHITE);
 
-        rbMakanan.addActionListener(e -> updateAtributOptions(true));
-        rbMinuman.addActionListener(e -> updateAtributOptions(false));
+        rbMakanan.addActionListener(e -> {
+            updateAtributOptions(true);
+            if (itemToEdit == null) {
+                txtId.setText(menuManager.generateNextId(true));
+            }
+        });
+        rbMinuman.addActionListener(e -> {
+            updateAtributOptions(false);
+            if (itemToEdit == null) {
+                txtId.setText(menuManager.generateNextId(false));
+            }
+        });
 
         JPanel radioPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 0));
         radioPanel.setOpaque(false);
         radioPanel.add(rbMakanan);
         radioPanel.add(rbMinuman);
 
-        // 2. ID Menu
-        JLabel lblId = new JLabel("ID Menu (misal: M001 / D001):");
+        // 2. ID Menu (Otomatis saat tambah baru, read-only saat edit)
+        JLabel lblId = new JLabel(itemToEdit == null ? "ID Menu (Otomatis):" : "ID Menu:");
         lblId.setFont(UITheme.FONT_BOLD);
         txtId = createStyledTextField();
+        txtId.setEditable(false);
+        txtId.setBackground(new Color(0xF3, 0xF4, 0xF6));
+        txtId.setForeground(UITheme.TEXT_MUTED);
 
         // 3. Nama Menu
         JLabel lblNama = new JLabel("Nama Menu:");

@@ -2,6 +2,8 @@ package com.pesanyuk.model;
 
 import com.pesanyuk.exception.InputTidakValidException;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -14,11 +16,17 @@ public class Order {
     public static final double TARIF_PAJAK = 0.10; // 10% Pajak Restoran (PB1)
 
     private String idOrder;
+    private String namaPemesan;
     private int jumlahTamu;
     private Meja meja;
+    private LocalDateTime waktuPesan;
     private ArrayList<OrderItem> daftarItem;
 
     public Order(String idOrder, int jumlahTamu, Meja meja) throws InputTidakValidException {
+        this(idOrder, "Tamu", jumlahTamu, meja);
+    }
+
+    public Order(String idOrder, String namaPemesan, int jumlahTamu, Meja meja) throws InputTidakValidException {
         if (idOrder == null || idOrder.trim().isEmpty()) {
             throw new InputTidakValidException("ID Order tidak boleh kosong.");
         }
@@ -29,13 +37,37 @@ public class Order {
             throw new InputTidakValidException("Meja tidak boleh null.");
         }
         this.idOrder = idOrder.trim();
+        this.namaPemesan = (namaPemesan == null || namaPemesan.trim().isEmpty()) ? "Tamu" : namaPemesan.trim();
         this.jumlahTamu = jumlahTamu;
         this.meja = meja;
+        this.waktuPesan = LocalDateTime.now();
         this.daftarItem = new ArrayList<>();
     }
 
     public String getIdOrder() {
         return idOrder;
+    }
+
+    public String getNamaPemesan() {
+        return namaPemesan;
+    }
+
+    public void setNamaPemesan(String namaPemesan) {
+        this.namaPemesan = (namaPemesan == null || namaPemesan.trim().isEmpty()) ? "Tamu" : namaPemesan.trim();
+    }
+
+    public LocalDateTime getWaktuPesan() {
+        return waktuPesan;
+    }
+
+    public void setWaktuPesan(LocalDateTime waktuPesan) {
+        if (waktuPesan != null) {
+            this.waktuPesan = waktuPesan;
+        }
+    }
+
+    public String getWaktuPesanFormat() {
+        return waktuPesan.format(DateTimeFormatter.ofPattern("HH:mm, dd MMM yyyy"));
     }
 
     public int getJumlahTamu() {

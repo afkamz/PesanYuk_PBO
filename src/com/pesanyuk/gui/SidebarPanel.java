@@ -225,6 +225,7 @@ public class SidebarPanel extends JPanel {
         } else {
             // Kasir
             addNavButton("NAV_KASIR", "Kasir", "KASIR");
+            addNavButton("NAV_PEMBAYARAN", "Pembayaran", "PEMBAYARAN");
             addNavButton("NAV_RIWAYAT", "Riwayat", "RIWAYAT");
         }
     }
@@ -307,6 +308,8 @@ public class SidebarPanel extends JPanel {
 
             if ("KASIR".equals(iconType)) {
                 setIcon(VectorIcons.getGridIcon(16, color));
+            } else if ("PEMBAYARAN".equals(iconType)) {
+                setIcon(VectorIcons.getWalletIcon(16, color));
             } else if ("MENU".equals(iconType)) {
                 setIcon(VectorIcons.getMenuIcon(16, color));
             } else if ("MEJA".equals(iconType)) {

@@ -34,6 +34,7 @@ public class MainFrame extends JFrame {
     private CardLayout contentCardLayout;
 
     private KasirViewPanel kasirView;
+    private PembayaranViewPanel pembayaranView;
     private AdminMenuViewPanel adminMenuView;
     private AdminMejaViewPanel adminMejaView;
     private RiwayatViewPanel riwayatView;
@@ -73,6 +74,12 @@ public class MainFrame extends JFrame {
                     mejaManager.tambahMeja(m);
                 }
             }
+
+            java.util.ArrayList<com.pesanyuk.model.Transaksi> trxFile = FileHandler.muatTransaksi(mejaManager);
+            orderManager.muatRiwayatTransaksi(trxFile);
+
+            java.util.ArrayList<com.pesanyuk.model.Order> orderAktifFile = FileHandler.muatPesananAktif(mejaManager, menuManager);
+            orderManager.muatPesananAktif(orderAktifFile);
         } catch (Exception e) {
             System.err.println("Gagal membaca file data: " + e.getMessage());
             mejaManager.inisialisasiMejaDefault();
@@ -110,11 +117,13 @@ public class MainFrame extends JFrame {
         contentContainer.setBackground(UITheme.BG_MAIN);
 
         kasirView = new KasirViewPanel(menuManager, mejaManager, orderManager);
+        pembayaranView = new PembayaranViewPanel(orderManager, mejaManager);
         adminMenuView = new AdminMenuViewPanel(menuManager);
         adminMejaView = new AdminMejaViewPanel(mejaManager);
         riwayatView = new RiwayatViewPanel(orderManager);
 
         contentContainer.add(kasirView, "NAV_KASIR");
+        contentContainer.add(pembayaranView, "NAV_PEMBAYARAN");
         contentContainer.add(adminMenuView, "NAV_MENU");
         contentContainer.add(adminMejaView, "NAV_MEJA");
         contentContainer.add(riwayatView, "NAV_RIWAYAT");
@@ -154,7 +163,9 @@ public class MainFrame extends JFrame {
     }
 
     public void switchContentView(String navId) {
-        if ("NAV_MENU".equals(navId)) {
+        if ("NAV_PEMBAYARAN".equals(navId)) {
+            pembayaranView.refreshOrders();
+        } else if ("NAV_MENU".equals(navId)) {
             adminMenuView.refreshTable();
         } else if ("NAV_MEJA".equals(navId)) {
             adminMejaView.refreshMejaGrid();
