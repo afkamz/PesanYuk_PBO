@@ -1,8 +1,14 @@
 package com.pesanyuk.gui;
 
+import com.pesanyuk.model.MenuItem;
+
 import java.awt.*;
-import java.text.NumberFormat;
-import java.util.Locale;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.util.HashMap;
+import java.util.Map;
+import javax.imageio.ImageIO;
 
 /**
  * Palet warna, tipografi, dan konstanta desain PesanYuk
@@ -62,6 +68,98 @@ public final class UITheme {
 
     public static String formatRupiah(double amount) {
         return String.format("Rp. %,d", Math.round(amount)).replace(',', '.');
+    }
+
+    private static final Map<String, BufferedImage> IMAGE_CACHE = new HashMap<>();
+
+    public static void clearImageCache(String path) {
+        if (path != null) {
+            IMAGE_CACHE.remove(path);
+        }
+    }
+
+    /**
+     * Memuat gambar menu dari path yang tersimpan atau fallback ke assets/menu/<ID>.(png|jpg|jpeg).
+     */
+    public static BufferedImage loadMenuImage(MenuItem item) {
+        if (item == null) return null;
+
+        String path = item.getGambarPath();
+        if (path == null || path.isEmpty()) {
+            String[] exts = {".png", ".jpg", ".jpeg"};
+            for (String ext : exts) {
+                File f = new File("assets/menu/" + item.getId() + ext);
+                if (f.exists()) {
+                    path = f.getPath();
+                    break;
+                }
+            }
+        }
+
+        if (path == null || path.isEmpty()) {
+            return null;
+        }
+
+        File file = new File(path);
+        if (!file.exists()) {
+            return null;
+        }
+
+        if (IMAGE_CACHE.containsKey(path)) {
+            return IMAGE_CACHE.get(path);
+        }
+
+        try {
+            BufferedImage img = ImageIO.read(file);
+            if (img != null) {
+                IMAGE_CACHE.put(path, img);
+            }
+            return img;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * Menggambar thumbnail kartu menu: foto asli jika tersedia (center-crop rounded),
+     * atau ilustrasi gradien piring/gelas jika belum ada gambar.
+     */
+    public static void paintMenuThumbnail(Graphics2D g2, int w, int h, MenuItem item, boolean isMakanan) {
+        BufferedImage img = loadMenuImage(item);
+        if (img != null) {
+            Shape oldClip = g2.getClip();
+            g2.setClip(new RoundRectangle2D.Float(0, 0, w, h, 12, 12));
+
+            // Center-crop scaling (aspect-fill) agar gambar tidak gepeng
+            double scale = Math.max((double) w / img.getWidth(), (double) h / img.getHeight());
+            int drawW = (int) Math.round(img.getWidth() * scale);
+            int drawH = (int) Math.round(img.getHeight() * scale);
+            int drawX = (w - drawW) / 2;
+            int drawY = (h - drawH) / 2;
+
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2.drawImage(img, drawX, drawY, drawW, drawH, null);
+            g2.setClip(oldClip);
+            return;
+        }
+
+        // Fallback: ilustrasi gradien piring / gelas
+        Color c1 = isMakanan ? new Color(0xFD, 0xBA, 0x74) : new Color(0xBA, 0xE6, 0xFD);
+        Color c2 = isMakanan ? new Color(0xFB, 0x92, 0x3C) : new Color(0x7D, 0xD3, 0xFC);
+        GradientPaint gp = new GradientPaint(0, 0, c1, w, h, c2);
+        g2.setPaint(gp);
+        g2.fillRoundRect(0, 0, w, h, 12, 12);
+
+        g2.setColor(new Color(255, 255, 255, 180));
+        if (isMakanan) {
+            g2.fillOval(w / 2 - 28, h / 2 - 28, 56, 56);
+            g2.setColor(new Color(0xEA, 0x58, 0x0C, 190));
+            g2.fillOval(w / 2 - 20, h / 2 - 20, 40, 40);
+        } else {
+            g2.fillRoundRect(w / 2 - 14, h / 2 - 24, 28, 48, 8, 8);
+            g2.setColor(new Color(0x02, 0x84, 0xC7, 190));
+            g2.fillRoundRect(w / 2 - 11, h / 2 - 12, 22, 34, 4, 4);
+        }
     }
 
     private UITheme() {}

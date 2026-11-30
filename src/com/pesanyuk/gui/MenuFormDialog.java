@@ -8,8 +8,16 @@ import com.pesanyuk.model.MenuItem;
 import com.pesanyuk.model.Minuman;
 
 import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * Dialog Form Modal untuk Tambah dan Edit Menu (Makanan / Minuman).
@@ -34,13 +42,18 @@ public class MenuFormDialog extends JDialog {
     private JLabel lblAtribut;
     private JComboBox<String> cbAtribut;
 
+    private String selectedImagePath = "";
+    private File pendingImageFile = null;
+    private JLabel lblImagePreview;
+    private JLabel lblImageName;
+
     public MenuFormDialog(Window parent, MenuItem itemToEdit, MenuManager menuManager, FormCallback callback) {
         super(parent, itemToEdit == null ? "Tambah Menu Baru" : "Ubah Data Menu", ModalityType.APPLICATION_MODAL);
         this.itemToEdit = itemToEdit;
         this.menuManager = menuManager;
         this.callback = callback;
 
-        setSize(420, 520);
+        setSize(440, 610);
         setLocationRelativeTo(parent);
         setResizable(false);
         getContentPane().setBackground(UITheme.BG_MAIN);
@@ -164,6 +177,62 @@ public class MenuFormDialog extends JDialog {
         form.add(Box.createRigidArea(new Dimension(0, 10)));
 
         form.add(atributCard);
+        form.add(Box.createRigidArea(new Dimension(0, 10)));
+
+        // 6. Gambar Menu (Opsional, file gambar asli)
+        JPanel imageSection = new JPanel(new BorderLayout(0, 6));
+        imageSection.setOpaque(false);
+        JLabel lblGambar = new JLabel("Gambar Menu (Opsional):");
+        lblGambar.setFont(UITheme.FONT_BOLD);
+
+        JPanel imageRow = new JPanel(new BorderLayout(10, 0));
+        imageRow.setOpaque(false);
+
+        lblImagePreview = new JLabel("No Img", SwingConstants.CENTER);
+        lblImagePreview.setFont(UITheme.FONT_SMALL);
+        lblImagePreview.setForeground(UITheme.TEXT_MUTED);
+        lblImagePreview.setPreferredSize(new Dimension(56, 56));
+        lblImagePreview.setOpaque(true);
+        lblImagePreview.setBackground(new Color(0xF3, 0xF4, 0xF6));
+        lblImagePreview.setBorder(BorderFactory.createLineBorder(UITheme.BORDER_DARK, 1, true));
+
+        JPanel imageRight = new JPanel();
+        imageRight.setLayout(new BoxLayout(imageRight, BoxLayout.Y_AXIS));
+        imageRight.setOpaque(false);
+
+        lblImageName = new JLabel("Default (ilustrasi)");
+        lblImageName.setFont(UITheme.FONT_SMALL);
+        lblImageName.setForeground(UITheme.TEXT_MUTED);
+
+        JPanel imgBtns = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        imgBtns.setOpaque(false);
+
+        SecondaryButton btnPilihImg = new SecondaryButton("Pilih Gambar...", 8);
+        btnPilihImg.setPreferredSize(new Dimension(120, 28));
+        btnPilihImg.addActionListener(e -> pilihGambar());
+
+        SecondaryButton btnHapusImg = new SecondaryButton("Reset", 8);
+        btnHapusImg.setPreferredSize(new Dimension(70, 28));
+        btnHapusImg.addActionListener(e -> {
+            selectedImagePath = "";
+            pendingImageFile = null;
+            updateImagePreview(null, "Default (ilustrasi)");
+        });
+
+        imgBtns.add(btnPilihImg);
+        imgBtns.add(btnHapusImg);
+
+        imageRight.add(lblImageName);
+        imageRight.add(Box.createRigidArea(new Dimension(0, 4)));
+        imageRight.add(imgBtns);
+
+        imageRow.add(lblImagePreview, BorderLayout.WEST);
+        imageRow.add(imageRight, BorderLayout.CENTER);
+
+        imageSection.add(lblGambar, BorderLayout.NORTH);
+        imageSection.add(imageRow, BorderLayout.CENTER);
+
+        form.add(imageSection);
 
         add(form, BorderLayout.CENTER);
 
@@ -199,13 +268,13 @@ public class MenuFormDialog extends JDialog {
     private void updateAtributOptions(boolean isMakanan) {
         cbAtribut.removeAllItems();
         if (isMakanan) {
-            lblAtribut.setText("Level Pedas (Makanan):");
+            lblAtribut.setText("Level Pedas Default (Makanan):");
             cbAtribut.addItem("Biasa");
             cbAtribut.addItem("Sedang");
             cbAtribut.addItem("Pedas");
             cbAtribut.addItem("Ekstra Pedas");
         } else {
-            lblAtribut.setText("Ukuran Minuman (S/M/L):");
+            lblAtribut.setText("Ukuran Default (S/M/L):");
             cbAtribut.addItem("S");
             cbAtribut.addItem("M");
             cbAtribut.addItem("L");
@@ -227,6 +296,44 @@ public class MenuFormDialog extends JDialog {
             updateAtributOptions(false);
             cbAtribut.setSelectedItem(((Minuman) itemToEdit).getUkuran());
         }
+
+        selectedImagePath = itemToEdit.getGambarPath();
+        if (selectedImagePath != null && !selectedImagePath.isEmpty()) {
+            File f = new File(selectedImagePath);
+            if (f.exists()) {
+                updateImagePreview(f, f.getName());
+            }
+        }
+    }
+
+    private void pilihGambar() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Pilih Gambar Menu");
+        chooser.setFileFilter(new FileNameExtensionFilter("File Gambar (JPG, PNG, JPEG)", "jpg", "jpeg", "png"));
+        if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) {
+            File file = chooser.getSelectedFile();
+            if (file != null && file.exists()) {
+                pendingImageFile = file;
+                updateImagePreview(file, file.getName());
+            }
+        }
+    }
+
+    private void updateImagePreview(File file, String labelText) {
+        lblImageName.setText(labelText);
+        if (file != null && file.exists()) {
+            try {
+                BufferedImage img = ImageIO.read(file);
+                if (img != null) {
+                    Image scaled = img.getScaledInstance(54, 54, Image.SCALE_SMOOTH);
+                    lblImagePreview.setText("");
+                    lblImagePreview.setIcon(new ImageIcon(scaled));
+                    return;
+                }
+            } catch (IOException ignored) {}
+        }
+        lblImagePreview.setIcon(null);
+        lblImagePreview.setText("No Img");
     }
 
     private void simpanMenu() {
@@ -255,9 +362,22 @@ public class MenuFormDialog extends JDialog {
         boolean isMakanan = rbMakanan.isSelected();
 
         try {
+            String finalImagePath = selectedImagePath;
+            if (pendingImageFile != null && pendingImageFile.exists()) {
+                Files.createDirectories(Paths.get("assets/menu"));
+                String fileName = pendingImageFile.getName();
+                int dot = fileName.lastIndexOf('.');
+                String ext = (dot >= 0) ? fileName.substring(dot).toLowerCase() : ".png";
+                File dest = new File("assets/menu/" + id + ext);
+                Files.copy(pendingImageFile.toPath(), dest.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                finalImagePath = "assets/menu/" + id + ext;
+                UITheme.clearImageCache(finalImagePath);
+            }
+
             MenuItem newItem = isMakanan
                     ? new Makanan(id, nama, harga, atribut)
                     : new Minuman(id, nama, harga, atribut);
+            newItem.setGambarPath(finalImagePath);
 
             if (itemToEdit == null) {
                 // Tambah baru
@@ -272,7 +392,7 @@ public class MenuFormDialog extends JDialog {
                 callback.onSaved();
             }
 
-        } catch (InputTidakValidException | MenuNotFoundException ex) {
+        } catch (InputTidakValidException | MenuNotFoundException | IOException ex) {
             JOptionPane.showMessageDialog(this, ex.getMessage(), "Kesalahan", JOptionPane.ERROR_MESSAGE);
         }
     }

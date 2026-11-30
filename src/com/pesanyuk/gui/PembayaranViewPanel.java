@@ -242,7 +242,8 @@ public class PembayaranViewPanel extends JPanel {
             JPanel itemRow = new JPanel(new BorderLayout());
             itemRow.setOpaque(false);
 
-            JLabel lblItem = new JLabel(oi.getQty() + "x  " + oi.getItem().getNama());
+            JLabel lblItem = new JLabel(oi.getQty() + "x  " + oi.getItem().getNama()
+                    + " (" + oi.getItem().getAtributKhusus() + ")");
             lblItem.setFont(UITheme.FONT_REGULAR);
             lblItem.setForeground(UITheme.TEXT_DARK);
 

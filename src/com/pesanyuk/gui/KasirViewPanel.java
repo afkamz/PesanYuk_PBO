@@ -382,24 +382,8 @@ public class KasirViewPanel extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                // Background gradien lembut
-                Color c1 = isMakanan ? new Color(0xFD, 0xBA, 0x74) : new Color(0xBA, 0xE6, 0xFD);
-                Color c2 = isMakanan ? new Color(0xFB, 0x92, 0x3C) : new Color(0x7D, 0xD3, 0xFC);
-                GradientPaint gp = new GradientPaint(0, 0, c1, getWidth(), getHeight(), c2);
-                g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-
-                // Gambar piring / gelas siluet
-                g2.setColor(new Color(255, 255, 255, 180));
-                if (isMakanan) {
-                    g2.fillOval(getWidth() / 2 - 28, getHeight() / 2 - 28, 56, 56);
-                    g2.setColor(new Color(0xEA, 0x58, 0x0C, 190));
-                    g2.fillOval(getWidth() / 2 - 20, getHeight() / 2 - 20, 40, 40);
-                } else {
-                    g2.fillRoundRect(getWidth() / 2 - 14, getHeight() / 2 - 24, 28, 48, 8, 8);
-                    g2.setColor(new Color(0x02, 0x84, 0xC7, 190));
-                    g2.fillRoundRect(getWidth() / 2 - 11, getHeight() / 2 - 12, 22, 34, 4, 4);
-                }
+                // Background foto asli jika ada, atau fallback ilustrasi gradien
+                UITheme.paintMenuThumbnail(g2, getWidth(), getHeight(), item, isMakanan);
 
                 g2.dispose();
             }
@@ -441,8 +425,14 @@ public class KasirViewPanel extends JPanel {
         btnTambah.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                int cur = keranjang.getOrDefault(item, 0);
-                updateItemQty(item, cur + 1);
+                MenuItem target = findCartItemById(item.getId());
+                if (target == null) {
+                    target = cloneMenuItem(item);
+                }
+                if (target != null) {
+                    int cur = keranjang.getOrDefault(target, 0);
+                    updateItemQty(target, cur + 1);
+                }
             }
 
             @Override
@@ -599,6 +589,33 @@ public class KasirViewPanel extends JPanel {
         return row;
     }
 
+    private MenuItem findCartItemById(String id) {
+        for (MenuItem m : keranjang.keySet()) {
+            if (m.getId().equalsIgnoreCase(id)) {
+                return m;
+            }
+        }
+        return null;
+    }
+
+    private MenuItem cloneMenuItem(MenuItem item) {
+        try {
+            MenuItem clone = null;
+            if (item instanceof Makanan) {
+                Makanan m = (Makanan) item;
+                clone = new Makanan(m.getId(), m.getNama(), m.getHarga(), m.getTingkatPedas());
+            } else if (item instanceof Minuman) {
+                Minuman d = (Minuman) item;
+                clone = new Minuman(d.getId(), d.getNama(), d.getHarga(), d.getUkuran());
+            }
+            if (clone != null) {
+                clone.setGambarPath(item.getGambarPath());
+                return clone;
+            }
+        } catch (InputTidakValidException ignored) {}
+        return item;
+    }
+
     private void updateItemQty(MenuItem item, int newQty) {
         if (newQty <= 0) {
             keranjang.remove(item);
@@ -641,7 +658,7 @@ public class KasirViewPanel extends JPanel {
     private JPanel buildCartItemRow(MenuItem item, int qty, double lineTotal) {
         JPanel row = new JPanel(new BorderLayout(0, 6));
         row.setOpaque(false);
-        row.setMaximumSize(new Dimension(Short.MAX_VALUE, 65));
+        row.setMaximumSize(new Dimension(Short.MAX_VALUE, 96));
 
         // Atas: Nama item & Tombol hapus sampah merah
         JPanel top = new JPanel(new BorderLayout());
@@ -662,6 +679,45 @@ public class KasirViewPanel extends JPanel {
 
         top.add(lblNama, BorderLayout.WEST);
         top.add(btnHapus, BorderLayout.EAST);
+
+        // Tengah: Pilihan Level Pedas (Makanan) / Ukuran (Minuman) sesuai keinginan customer
+        JPanel variantPanel = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        variantPanel.setOpaque(false);
+
+        if (item instanceof Makanan) {
+            Makanan makanan = (Makanan) item;
+            JLabel lblVar = new JLabel("Level Pedas:");
+            lblVar.setFont(UITheme.FONT_SMALL);
+            lblVar.setForeground(UITheme.TEXT_MUTED);
+
+            JComboBox<String> cbPedas = new JComboBox<>(new String[]{"Biasa", "Sedang", "Pedas", "Ekstra Pedas"});
+            cbPedas.setFont(UITheme.FONT_SMALL);
+            cbPedas.setBackground(Color.WHITE);
+            cbPedas.setPreferredSize(new Dimension(115, 24));
+            cbPedas.setSelectedItem(makanan.getTingkatPedas());
+            cbPedas.addActionListener(e -> makanan.setTingkatPedas((String) cbPedas.getSelectedItem()));
+
+            variantPanel.add(lblVar);
+            variantPanel.add(cbPedas);
+        } else if (item instanceof Minuman) {
+            Minuman minuman = (Minuman) item;
+            JLabel lblVar = new JLabel("Ukuran:");
+            lblVar.setFont(UITheme.FONT_SMALL);
+            lblVar.setForeground(UITheme.TEXT_MUTED);
+
+            JComboBox<String> cbUkuran = new JComboBox<>(new String[]{"S", "M", "L"});
+            cbUkuran.setFont(UITheme.FONT_SMALL);
+            cbUkuran.setBackground(Color.WHITE);
+            cbUkuran.setPreferredSize(new Dimension(65, 24));
+            cbUkuran.setSelectedItem(minuman.getUkuran());
+            cbUkuran.addActionListener(e -> {
+                minuman.setUkuran((String) cbUkuran.getSelectedItem());
+                updateCartSummary();
+            });
+
+            variantPanel.add(lblVar);
+            variantPanel.add(cbUkuran);
+        }
 
         // Bawah: Harga satuan, Stepper, dan Total baris
         JPanel bottom = new JPanel(new BorderLayout());
@@ -696,6 +752,7 @@ public class KasirViewPanel extends JPanel {
         bottom.add(actionGroup, BorderLayout.EAST);
 
         row.add(top, BorderLayout.NORTH);
+        row.add(variantPanel, BorderLayout.CENTER);
         row.add(bottom, BorderLayout.SOUTH);
 
         // Container dengan separator bawah

@@ -39,13 +39,15 @@ public class FileHandler {
     public static void simpanMenu(List<MenuItem> daftarMenu) throws IOException {
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(MENU_FILE))) {
             for (MenuItem item : daftarMenu) {
-                // Format: id;kategori;nama;harga;atribut(pedas/ukuran)
-                String baris = String.format("%s;%s;%s;%.0f;%s",
+                // Format: id;kategori;nama;harga;atribut(pedas/ukuran);gambarPath
+                String gambar = (item.getGambarPath() != null) ? item.getGambarPath().replace(";", "") : "";
+                String baris = String.format("%s;%s;%s;%.0f;%s;%s",
                         item.getId(),
                         item.getKategori(),
                         item.getNama(),
                         item.getHarga(),
-                        item.getAtributKhusus()
+                        item.getAtributKhusus(),
+                        gambar
                 );
                 writer.write(baris);
                 writer.newLine();
@@ -64,19 +66,25 @@ public class FileHandler {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.trim().isEmpty()) continue;
-                String[] parts = line.split(";");
+                String[] parts = line.split(";", -1);
                 if (parts.length >= 5) {
                     String id = parts[0];
                     String kategori = parts[1];
                     String nama = parts[2];
                     double harga = Double.parseDouble(parts[3]);
                     String atribut = parts[4];
+                    String gambarPath = (parts.length >= 6) ? parts[5].trim() : "";
 
                     try {
+                        MenuItem item = null;
                         if ("Makanan".equalsIgnoreCase(kategori)) {
-                            list.add(new Makanan(id, nama, harga, atribut));
+                            item = new Makanan(id, nama, harga, atribut);
                         } else if ("Minuman".equalsIgnoreCase(kategori)) {
-                            list.add(new Minuman(id, nama, harga, atribut));
+                            item = new Minuman(id, nama, harga, atribut);
+                        }
+                        if (item != null) {
+                            item.setGambarPath(gambarPath);
+                            list.add(item);
                         }
                     } catch (InputTidakValidException e) {
                         System.err.println("Lewati menu tidak valid: " + e.getMessage());
@@ -205,7 +213,11 @@ public class FileHandler {
                 for (int i = 0; i < items.size(); i++) {
                     OrderItem oi = items.get(i);
                     if (i > 0) itemsStr.append(",");
-                    itemsStr.append(oi.getItem().getId()).append(":").append(oi.getQty());
+                    itemsStr.append(oi.getItem().getId())
+                            .append(":")
+                            .append(oi.getQty())
+                            .append(":")
+                            .append(oi.getItem().getAtributKhusus().replace(",", " ").replace(":", " "));
                 }
 
                 // Format: idOrder;namaPemesan;jumlahTamu;nomorMeja;waktuPesan;item1:qty1,item2:qty2
@@ -256,11 +268,20 @@ public class FileHandler {
                         String[] itemEntries = parts[5].split(",");
                         for (String entry : itemEntries) {
                             String[] kv = entry.split(":");
-                            if (kv.length == 2) {
+                            if (kv.length >= 2) {
                                 try {
-                                    MenuItem menuItem = menuManager.cariById(kv[0].trim());
+                                    MenuItem masterItem = menuManager.cariById(kv[0].trim());
                                     int qty = Integer.parseInt(kv[1].trim());
-                                    order.tambahItem(menuItem, qty);
+                                    MenuItem orderMenu = masterItem;
+                                    if (kv.length >= 3) {
+                                        String atribut = kv[2].trim();
+                                        if (masterItem instanceof Makanan) {
+                                            orderMenu = new Makanan(masterItem.getId(), masterItem.getNama(), masterItem.getHarga(), atribut);
+                                        } else if (masterItem instanceof Minuman) {
+                                            orderMenu = new Minuman(masterItem.getId(), masterItem.getNama(), masterItem.getHarga(), atribut);
+                                        }
+                                    }
+                                    order.tambahItem(orderMenu, qty);
                                 } catch (MenuNotFoundException ignored) {
                                     // Lewati item jika sudah dihapus admin
                                 }

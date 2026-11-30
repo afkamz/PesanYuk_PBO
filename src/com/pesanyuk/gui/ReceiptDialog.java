@@ -151,7 +151,7 @@ public class ReceiptDialog extends JDialog {
                 leftDesc.setLayout(new BoxLayout(leftDesc, BoxLayout.Y_AXIS));
                 leftDesc.setOpaque(false);
 
-                JLabel lblItemNama = new JLabel(oi.getItem().getNama());
+                JLabel lblItemNama = new JLabel(oi.getItem().getNama() + " (" + oi.getItem().getAtributKhusus() + ")");
                 lblItemNama.setFont(UITheme.FONT_BOLD);
                 lblItemNama.setForeground(UITheme.TEXT_DARK);
 

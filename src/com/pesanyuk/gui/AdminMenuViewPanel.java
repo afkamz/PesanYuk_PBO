@@ -271,23 +271,7 @@ public class AdminMenuViewPanel extends JPanel {
                 Graphics2D g2 = (Graphics2D) g.create();
                 g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-                Color c1 = isMakanan ? new Color(0xFD, 0xBA, 0x74) : new Color(0xBA, 0xE6, 0xFD);
-                Color c2 = isMakanan ? new Color(0xFB, 0x92, 0x3C) : new Color(0x7D, 0xD3, 0xFC);
-                GradientPaint gp = new GradientPaint(0, 0, c1, getWidth(), getHeight(), c2);
-                g2.setPaint(gp);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
-
-                // Siluet piring / gelas
-                g2.setColor(new Color(255, 255, 255, 180));
-                if (isMakanan) {
-                    g2.fillOval(getWidth() / 2 - 28, getHeight() / 2 - 28, 56, 56);
-                    g2.setColor(new Color(0xEA, 0x58, 0x0C, 190));
-                    g2.fillOval(getWidth() / 2 - 20, getHeight() / 2 - 20, 40, 40);
-                } else {
-                    g2.fillRoundRect(getWidth() / 2 - 14, getHeight() / 2 - 24, 28, 48, 8, 8);
-                    g2.setColor(new Color(0x02, 0x84, 0xC7, 190));
-                    g2.fillRoundRect(getWidth() / 2 - 11, getHeight() / 2 - 12, 22, 34, 4, 4);
-                }
+                UITheme.paintMenuThumbnail(g2, getWidth(), getHeight(), item, isMakanan);
 
                 g2.dispose();
             }

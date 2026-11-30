@@ -10,6 +10,7 @@ public abstract class MenuItem {
     private String id;
     private String nama;
     private double harga;
+    private String gambarPath = "";
 
     /**
      * Constructor MenuItem
@@ -65,6 +66,14 @@ public abstract class MenuItem {
             throw new InputTidakValidException("Harga menu tidak boleh negatif.");
         }
         this.harga = harga;
+    }
+
+    public String getGambarPath() {
+        return gambarPath;
+    }
+
+    public void setGambarPath(String gambarPath) {
+        this.gambarPath = (gambarPath == null) ? "" : gambarPath.trim();
     }
 
     /**
