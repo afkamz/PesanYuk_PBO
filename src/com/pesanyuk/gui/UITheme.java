@@ -128,7 +128,7 @@ public final class UITheme {
         BufferedImage img = loadMenuImage(item);
         if (img != null) {
             Shape oldClip = g2.getClip();
-            g2.setClip(new RoundRectangle2D.Float(0, 0, w, h, 12, 12));
+            g2.clip(new RoundRectangle2D.Float(0, 0, w, h, 12, 12));
 
             // Center-crop scaling (aspect-fill) agar gambar tidak gepeng
             double scale = Math.max((double) w / img.getWidth(), (double) h / img.getHeight());
