@@ -15,8 +15,23 @@
 2. **Pembuatan Pesanan & Alokasi Meja Otomatis (*Best-Fit*)** di menu `Kasir` (atas nama pemesan, keranjang pesanan, PPN 10%).
 3. **Antrean Pembayaran Pesanan Aktif** di menu `Pembayaran` — selama pesanan belum dibayar, meja tetap berstatus **terpakai**; setelah dibayar atau dibatalkan, meja otomatis **dikosongkan**.
 4. **Pembayaran Polimorfik (`Tunai` dan `QRIS`)** serta pencetakan struk digital (`ReceiptDialog`).
-5. **Manajemen Menu (Grid Kartu CRUD + Auto-ID)** dan **Manajemen Meja** oleh `Admin`.
-6. **Persistensi Data (File Handling)** sehingga menu, status meja, pesanan aktif, dan riwayat transaksi tetap tersimpan meskipun aplikasi ditutup.
+5. **Manajemen Menu (Grid Kartu CRUD + Auto-ID + Upload Foto Menu)** dan **Manajemen Meja** oleh `Admin`.
+6. **Persistensi Data (File Handling) & Manajemen Aset Gambar** sehingga menu (beserta path foto di `assets/menu/`), status meja, pesanan aktif, dan riwayat transaksi tetap tersimpan meskipun aplikasi ditutup.
+
+---
+
+## 1A. Lingkungan Pengembangan
+
+Aplikasi **PesanYuk POS** dikembangkan secara *native* menggunakan ekosistem Java standar tanpa ketergantungan *library* eksternal (*third-party JAR*), sehingga ringan dan portabel:
+
+| Komponen | Spesifikasi / Keterangan |
+|---|---|
+| **Bahasa Pemrograman** | Java Platform, Standard Edition (Java SE / JDK) |
+| **Antarmuka Grafis (GUI)** | Java Swing (`javax.swing`), AWT (`java.awt`), `Graphics2D`, dan `javax.imageio.ImageIO` |
+| **Penyimpanan Data** | File Handling berbasis teks (`.txt` CSV titik koma `;`) di folder `data/` + aset gambar di `assets/menu/` |
+| **IDE / Editor** | Visual Studio Code / Apache NetBeans / IntelliJ IDEA |
+| **Version Control** | Git & GitHub Repository (`PesanYuk_PBO`) |
+| **Sistem Operasi Target** | Lintas platform (Windows 10/11, Linux) |
 
 ---
 
@@ -128,11 +143,14 @@ PesanYuk_PBO/
 │           ├── MenuFormDialog.java       # Modal tambah/edit menu
 │           └── (Komponen UI: UITheme, VectorIcons, PrimaryButton, SecondaryButton, StepperButton, RoundedPanel, BadgeLabel, SearchField, LoginDialog)
 ├── bin/                                  # Hasil kompilasi bytecode (.class) dari src/
+├── assets/
+│   └── menu/                             # Aset foto makanan & minuman (M001.jpg, D001.jpg, dst.)
 ├── data/                                 # Penyimpanan data persisten (File Handling)
-│   ├── menu.txt                          # Daftar menu restoran
+│   ├── menu.txt                          # Daftar menu restoran + path gambar
 │   ├── meja.txt                          # Status & kapasitas meja
 │   ├── pesanan_aktif.txt                 # Pesanan yang sudah dibuat tapi belum dibayar
 │   └── transaksi.txt                     # Riwayat seluruh transaksi lunas
+├── BLACKBOX_TESTING_PESANYUK.md          # Laporan pengujian Black-Box
 └── PRESENTASI_PROJECT_PESANYUK.md        # Dokumen materi presentasi & prompt Canva
 ```
 
@@ -174,17 +192,26 @@ Saat `MainFrame` dijalankan, method `inisialisasiData()` memuat seluruh data dar
 
 ## 4. Implementasi Konsep OOP dalam Kode
 
+### A. Ringkasan Pemetaan Konsep OOP
+
 | Konsep OOP | Implementasi di PesanYuk | Penjelasan Singkat |
 |---|---|---|
-| **Class & Object** | 39 class Java yang saling berkolaborasi (`Order`, `Meja`, `MenuItem`, `Transaksi`, dll.) | Setiap entitas restoran dimodelkan menjadi class tersendiri dengan tanggung jawab jelas. |
-| **Constructor** | Constructor berparameter di `MenuItem`, `Makanan`, `Minuman`, `Order`, `Transaksi`, `Meja` | Memastikan objek langsung berada dalam kondisi valid saat dibuat (validasi di constructor). |
-| **Encapsulation** | Seluruh atribut bertipe `private` dengan akses melalui `getter` & `setter` tervalidasi | Contoh: `MenuItem.setHarga(harga)` menolak harga `< 0` dengan `InputTidakValidException`. |
+| **Class & Object** | 39 file/class Java yang saling berkolaborasi (`Order`, `Meja`, `MenuItem`, `Transaksi`, dll.) | Setiap entitas restoran dimodelkan menjadi class tersendiri dengan tanggung jawab jelas; objek diinstansiasi dinamis dengan `new` (misal `new Order(...)`, `new Transaksi(...)`). |
+| **Constructor** | Constructor berparameter di `MenuItem`, `Makanan`, `Minuman`, `Order`, `Transaksi`, `Meja` | Memastikan objek langsung berada dalam kondisi valid saat dibuat (validasi langsung di constructor). |
+| **Encapsulation** | Seluruh atribut bertipe `private` dengan akses melalui `getter` & `setter` tervalidasi | Contoh: `MenuItem` mengenkapsulasi `id`, `nama`, `harga`, dan `gambarPath`; `setHarga(harga)` menolak harga `< 0` dengan `InputTidakValidException`. |
 | **Abstraction** | `public abstract class MenuItem` dan `public interface Pembayaran` | `MenuItem` mendefinisikan kontrak `hitungHarga(int qty)`, `getKategori()`, `getAtributKhusus()`. `Pembayaran` mendefinisikan kontrak `bayar(double total)`, `getNamaMetode()`, `getDetailPembayaran()`. |
-| **Inheritance** | `Makanan extends MenuItem` dan `Minuman extends MenuItem` | Kedua subclass mewarisi `id`, `nama`, `harga`, lalu menambahkan atribut khusus (`tingkatPedas` pada `Makanan`, `ukuran` S/M/L pada `Minuman`). |
+| **Inheritance** | `Makanan extends MenuItem` dan `Minuman extends MenuItem` | Kedua subclass mewarisi `id`, `nama`, `harga`, `gambarPath` via `super(...)`, lalu menambahkan atribut khusus (`tingkatPedas` pada `Makanan`, `ukuran` S/M/L pada `Minuman`). |
 | **Polymorphism** | 1. Method Overriding `hitungHarga(int qty)`<br>2. Interface Polymorphism `Pembayaran` | `Minuman.hitungHarga(qty)` menambahkan biaya Rp 3.000 jika ukuran `L`, sedangkan `Makanan` langsung `harga * qty`. `OrderManager.prosesBayar(order, pembayaran)` memanggil `pembayaran.bayar(total)` tanpa peduli apakah implementasinya `PembayaranTunai` atau `PembayaranQRIS`. |
 | **Exception Handling** | `try-catch` + 4 Custom Exception (`extends Exception`) | Menangani error bisnis secara spesifik: uang kurang (`UangKurangException`), meja penuh (`TidakAdaMejaException`), menu tidak ada (`MenuNotFoundException`), input salah (`InputTidakValidException`). |
-| **Collection Framework** | `ArrayList<MenuItem>`, `ArrayList<Meja>`, `ArrayList<Order>`, `ArrayList<Transaksi>`, `LinkedHashMap<MenuItem, Integer>` | `ArrayList` menyimpan daftar data dinamis; `LinkedHashMap` menjaga urutan item yang dimasukkan ke keranjang kasir; `Collections.unmodifiableList()` melindungi list agar tidak dimodifikasi sembarangan dari luar manager. |
-| **File Handling** | `BufferedWriter`, `BufferedReader`, `FileWriter`, `FileReader`, `Files.createDirectories` | Membaca dan menulis data ke `data/menu.txt`, `data/meja.txt`, `data/pesanan_aktif.txt`, dan `data/transaksi.txt` dengan format CSV titik koma (`;`). |
+| **Collection Framework** | `ArrayList`, `LinkedHashMap`, `HashMap`, dan `Collections.unmodifiableList` | `ArrayList` menyimpan daftar menu, meja, pesanan aktif, dan riwayat transaksi; `LinkedHashMap<MenuItem, Integer>` menjaga urutan item di keranjang kasir; `HashMap<String, BufferedImage>` (`IMAGE_CACHE` di `UITheme`) menyimpan cache gambar menu. |
+| **File Handling & Media** | `BufferedWriter`, `BufferedReader`, `FileWriter`, `FileReader`, `ImageIO.read` | Membaca/menulis `data/menu.txt` (beserta path gambar), `meja.txt`, `pesanan_aktif.txt`, dan `transaksi.txt`, serta memuat foto menu dari `assets/menu/`. |
+
+### B. Penjelasan Detail Implementasi
+1. **Implementasi Class & Object:** `MainFrame` menginstansiasi `MenuManager`, `MejaManager`, dan `OrderManager`. Saat kasir membuat pesanan, objek `Order` dibuat dan mengagregasi daftar `OrderItem` yang terhubung ke objek `Meja` terpilih.
+2. **Implementasi Encapsulation:** Seluruh field pada package `model` bersifat `private`. Validasi dilakukan di constructor dan setter (seperti `setHarga` atau `setQty`) agar tidak ada data tidak valid yang masuk ke sistem.
+3. **Implementasi Inheritance & Abstraction:** `MenuItem` dibuat `abstract` karena tidak ada menu tanpa jenis. `Makanan` dan `Minuman` mewarisi atribut dasar via `super(id, nama, harga)` dan wajib mengimplementasikan method abstrak `hitungHarga`, `getKategori`, dan `getAtributKhusus`.
+4. **Implementasi Polymorphism:** Terlihat pada pemanggilan `item.hitungHarga(qty)` di `OrderItem` (otomatis menghitung biaya ukuran `L` pada `Minuman`) dan `pembayaran.bayar(total)` di `OrderManager` (menjalankan logika `PembayaranTunai` atau `PembayaranQRIS` secara dinamis).
+5. **Implementasi Exception Handling & Collection:** Error bisnis melempar custom exception yang ditangkap `try-catch` di GUI (`JOptionPane`) agar aplikasi tidak *crash*. Koleksi `ArrayList` dipakai untuk data master & transaksi, `LinkedHashMap` untuk keranjang kasir, dan `HashMap` untuk cache gambar menu (`UITheme.IMAGE_CACHE`).
 
 ---
 
@@ -290,7 +317,7 @@ Buatkan presentasi profesional dan modern berjudul "PesanYuk POS — Sistem Kasi
 Gaya Visual & Desain:
 - Tema warna: Dark Slate Charcoal (#262D35), Warm Orange (#EA580C / #F59E0B), Putih Bersih (#FFFFFF), dan Abu-abu Lembut (#F9FAFB) — konsisten dengan UI aplikasi PesanYuk.
 - Gaya layout: Minimalis, bersih, berbasis kartu (rounded cards), diagram alur yang jelas, ikon vektor modern, dan teks ringkas berbentuk poin (tidak terlalu padat).
-- Rasio: 16:9 Widescreen, total 11 slide.
+- Rasio: 16:9 Widescreen, total 13 slide.
 
 Struktur & Isi Tiap Slide:
 
@@ -305,90 +332,105 @@ Slide 2 — Latar Belakang & Permasalahan
 - Poin masalah di restoran konvensional:
   1. Pencatatan pesanan dan perhitungan pajak masih manual & rawan salah hitung.
   2. Sulit melacak ketersediaan meja yang kosong atau sedang terpakai.
-  3. Riwayat transaksi tidak tersimpan permanen jika aplikasi ditutup.
-- Solusi: Aplikasi desktop Java dengan alokasi meja otomatis, pembayaran fleksibel, dan File Handling.
+  3. Riwayat transaksi & pesanan aktif tidak tersimpan permanen jika aplikasi ditutup.
+- Solusi: Aplikasi desktop Java dengan alokasi meja otomatis (Best-Fit), antrean pembayaran terpisah, foto menu visual, dan File Handling.
 
-Slide 3 — Fitur Utama Aplikasi (Role Kasir & Admin)
+Slide 3 — Fitur Utama Aplikasi (Update Terbaru: Role Kasir & Admin)
 - Judul: Fitur Utama Berdasarkan Role Pengguna
 - Kolom Kiri (Role Kasir):
-  - Katalog Menu Grid 3 Kolom + Filter Kategori & Pencarian Real-time
+  - Katalog Menu Grid 3 Kolom dengan Foto Menu Asli (assets/menu/) + Filter & Pencarian Real-time
   - Alokasi Meja Otomatis (Best-Fit) berdasarkan jumlah tamu
-  - Keranjang Pesanan + Input Atas Nama Pemesan -> Buat Pesanan
-  - Menu Pembayaran (Antrean Pesanan Aktif): Tunai & QRIS + Struk Digital
+  - Keranjang Pesanan + Pilih Level Pedas (Makanan) / Ukuran S, M, L (Minuman) + Input Atas Nama Pemesan
+  - Menu Pembayaran (Antrean Pesanan Aktif): Tunai & QRIS + Struk Digital Thermal
   - Riwayat Transaksi & Statistik Pendapatan
 - Kolom Kanan (Role Admin):
-  - Kelola Menu (Grid Kartu 4 Kolom, CRUD, Auto-ID M001/D001)
+  - Kelola Menu (Grid Kartu 4 Kolom, CRUD, Auto-ID M001/D001, Upload & Preview Foto Menu)
   - Kelola Meja (Monitoring status terisi/kosong, Tambah & Reset Meja)
   - Riwayat Transaksi Keseluruhan
 
-Slide 4 — Arsitektur Sistem (Layered Architecture)
-- Judul: Arsitektur Berlapis (Modular & Terstruktur)
-- Diagram 5 Layer dari atas ke bawah:
+Slide 4 — Implementasi: Lingkungan Pengembangan
+- Judul: Lingkungan Pengembangan (Development Environment)
+- Kartu spesifikasi teknis:
+  - Bahasa Pemrograman: Java SE (JDK) — Native tanpa library eksternal (third-party JAR)
+  - GUI Framework: Java Swing (javax.swing), AWT, Graphics2D & ImageIO
+  - Penyimpanan Data: File Handling (.txt CSV titik koma) & Aset Foto Lokal (assets/menu/)
+  - IDE & Version Control: Visual Studio Code / NetBeans / IntelliJ IDEA + Git & GitHub
+  - Platform: Lintas sistem operasi (Windows & Linux), mendukung mode GUI dan CLI (--cli)
+
+Slide 5 — Implementasi: Struktur Program & Arsitektur Berlapis
+- Judul: Struktur Program & Arsitektur Berlapis (Layered Architecture)
+- Diagram 5 Layer dari atas ke bawah + struktur folder (src/, bin/, data/, assets/menu/):
   1. Entry Point: Main.java (Default GUI, opsi --cli)
-  2. Presentation Layer (com.pesanyuk.gui): MainFrame, LoginPanel, KasirViewPanel, PembayaranViewPanel, AdminMenuViewPanel, PaymentDialog, ReceiptDialog
+  2. Presentation Layer (com.pesanyuk.gui): MainFrame, LoginPanel, KasirViewPanel, PembayaranViewPanel, AdminMenuViewPanel, AdminMejaViewPanel, RiwayatViewPanel, PaymentDialog, ReceiptDialog, MenuFormDialog
   3. Business Logic Layer (com.pesanyuk.manager): MenuManager, MejaManager, OrderManager
   4. Domain / Model Layer (com.pesanyuk.model): MenuItem, Makanan, Minuman, Meja, Order, OrderItem, Pembayaran, Transaksi
   5. Utility & Exception Layer: FileHandler (.txt) & 4 Custom Exception
 
-Slide 5 — Alur Bisnis Sistem (Pemesanan hingga Pelunasan)
+Slide 6 — Alur Bisnis Sistem (Pemesanan hingga Pelunasan)
 - Judul: Alur Operasional PesanYuk POS
 - Diagram alur horizontal 5 langkah:
   1. Pilih Jumlah Tamu -> Alokasi Meja Best-Fit (Meja jadi Terpakai)
-  2. Pilih Menu + Isi Nama Pemesan -> Klik "Buat Pesanan"
-  3. Pesanan Masuk ke Menu Pembayaran (data/pesanan_aktif.txt)
-  4. Proses Bayar (Tunai / QRIS) -> Cetak Struk & Catat Riwayat
+  2. Pilih Menu, Atribut (Pedas/Ukuran) & Nama Pemesan -> Klik "Buat Pesanan"
+  3. Pesanan Masuk ke Antrean Pembayaran (data/pesanan_aktif.txt)
+  4. Proses Bayar (Tunai / QRIS) -> Cetak Struk & Catat Riwayat (data/transaksi.txt)
   5. Meja Otomatis Dikosongkan (Tersedia untuk tamu berikutnya)
 
-Slide 6 — Implementasi OOP: Abstraction & Inheritance
-- Judul: Penerapan Abstraction & Inheritance
-- Struktur Class Diagram ringkas:
-  - Abstract Class MenuItem: atribut private (id, nama, harga) + abstract method hitungHarga(qty), getKategori(), getAtributKhusus().
-  - Subclass Makanan extends MenuItem: atribut tingkatPedas, hitungHarga = harga * qty.
-  - Subclass Minuman extends MenuItem: atribut ukuran (S/M/L), tambahan +Rp 3.000 untuk ukuran L.
-- Highlight: Constructor berparameter & Encapsulation (validasi di setter).
+Slide 7 — Implementasi Class, Object & Encapsulation
+- Judul: Implementasi Class, Object & Encapsulation
+- Penjelasan Implementasi:
+  - Class & Object: 39 file/class Java terorganisasi (14 backend + 25 GUI). Objek diinstansiasi dinamis dengan `new` (Order mengagregasi OrderItem dan berasosiasi dengan Meja & Transaksi).
+  - Encapsulation: Seluruh atribut bertipe `private` (id, nama, harga, gambarPath, kapasitas, qty) dan diakses lewat getter/setter tervalidasi.
+  - Contoh Kode Ringkas: Constructor & `setHarga(double harga)` di `MenuItem.java` menolak nilai `< 0` dengan melempar `InputTidakValidException`.
 
-Slide 7 — Implementasi OOP: Polymorphism & Interface
-- Judul: Penerapan Polymorphism pada Pembayaran & Harga
-- Dua contoh nyata di sistem:
-  1. Method Overriding: hitungHarga(qty) menghasilkan perhitungan berbeda untuk Makanan dan Minuman ukuran L.
-  2. Interface Polymorphism: Interface Pembayaran (bayar(total), getNamaMetode(), getDetailPembayaran()) diimplementasikan oleh PembayaranTunai (hitung kembalian & cek uang kurang) dan PembayaranQRIS (generate referensi UUID).
-- Keuntungan: OrderManager.prosesBayar() cukup memanggil pembayaran.bayar(total) tanpa tergantung jenis metodenya.
+Slide 8 — Implementasi Inheritance & Abstraction
+- Judul: Implementasi Inheritance & Abstraction
+- Penjelasan Implementasi:
+  - Abstraction: `public abstract class MenuItem` sebagai blueprint induk (tidak dapat diinstansiasi langsung) dengan kontrak abstract method `hitungHarga(int qty)`, `getKategori()`, `getAtributKhusus()`. Serta `public interface Pembayaran` untuk kontrak bayar.
+  - Inheritance: `Makanan extends MenuItem` dan `Minuman extends MenuItem` mewarisi `id`, `nama`, `harga`, `gambarPath` melalui `super(...)`, lalu menambahkan atribut spesifik (`tingkatPedas` pada Makanan, `ukuran` S/M/L pada Minuman).
 
-Slide 8 — Exception Handling & Collection Framework
-- Judul: Keandalan Sistem: Exception Handling & Collection
-- Bagian Kiri (4 Custom Exception):
-  - InputTidakValidException: validasi input kosong/negatif
-  - MenuNotFoundException: ID menu tidak ditemukan
-  - TidakAdaMejaException: semua meja penuh/kapasitas kurang
-  - UangKurangException: uang tunai kurang dari total tagihan
+Slide 9 — Implementasi Polymorphism
+- Judul: Implementasi Polymorphism (Overriding & Interface)
+- Penjelasan Implementasi:
+  1. Method Overriding: `hitungHarga(int qty)` di-override berbeda — `Makanan` menghitung `harga * qty`, sedangkan `Minuman` otomatis menambah biaya +Rp 3.000 per porsi jika ukuran `L`.
+  2. Interface Polymorphism: `OrderManager.prosesBayar(Order, Pembayaran)` memanggil `pembayaran.bayar(total)` secara seragam untuk `PembayaranTunai` (validasi uang & kembalian) maupun `PembayaranQRIS` (referensi UUID).
+
+Slide 10 — Implementasi Exception Handling & Collection Framework
+- Judul: Implementasi Exception Handling & Collection
+- Bagian Kiri (Exception Handling — 4 Custom Exception):
+  - `InputTidakValidException`: validasi input kosong/negatif
+  - `MenuNotFoundException`: ID menu tidak ditemukan
+  - `TidakAdaMejaException`: semua meja penuh/kapasitas kurang
+  - `UangKurangException`: uang tunai kurang dari total tagihan
+  - Ditangkap `try-catch` di GUI -> tampilkan `JOptionPane` agar aplikasi tidak crash.
 - Bagian Kanan (Collection Framework):
-  - ArrayList: daftar menu, meja, pesanan aktif, dan riwayat transaksi
-  - LinkedHashMap: keranjang belanja kasir menjaga urutan item
-  - Collections.unmodifiableList: melindungi data internal manager
+  - `ArrayList`: daftar menu, meja, pesanan aktif, riwayat transaksi
+  - `LinkedHashMap<MenuItem, Integer>`: keranjang belanja menjaga urutan item
+  - `HashMap<String, BufferedImage>`: `IMAGE_CACHE` di `UITheme` untuk cache foto menu
+  - `Collections.unmodifiableList`: melindungi list internal manager
 
-Slide 9 — Fungsi Java & Persistensi Data (File Handling)
-- Judul: Persistensi Data dengan File Handling (data/*.txt)
-- Penjelasan FileHandler.java menggunakan BufferedWriter & BufferedReader:
-  - data/menu.txt: simpanMenu() & muatMenu()
-  - data/meja.txt: simpanMeja() & muatMeja()
-  - data/pesanan_aktif.txt: simpanPesananAktif() & muatPesananAktif()
-  - data/transaksi.txt: simpanTransaksi() & muatTransaksi()
-- Manfaat: Data menu, status meja, pesanan yang belum dibayar, dan riwayat transaksi tetap aman meskipun aplikasi ditutup.
+Slide 11 — Implementasi File Handling & Manajemen Foto Menu
+- Judul: Persistensi Data (File Handling) & Media Aset
+- Penjelasan Implementasi `FileHandler.java` (BufferedWriter & BufferedReader):
+  - `data/menu.txt`: simpanMenu() & muatMenu() (termasuk path gambar menu)
+  - `data/meja.txt`: simpanMeja() & muatMeja()
+  - `data/pesanan_aktif.txt`: simpanPesananAktif() & muatPesananAktif()
+  - `data/transaksi.txt`: simpanTransaksi() & muatTransaksi()
+- Manajemen Foto Menu: `MenuFormDialog` upload foto via `JFileChooser`, disimpan ke `assets/menu/`, dan dirender `UITheme.drawMenuThumbnail()`.
 
-Slide 10 — Antarmuka GUI Modern (Java Swing + Graphics2D)
+Slide 12 — Antarmuka GUI Modern (Java Swing + Graphics2D)
 - Judul: Desain Antarmuka & Fungsi Java GUI
-- Highlight teknologi UI:
-  - CardLayout pada MainFrame untuk navigasi cepat antar halaman
-  - Custom Graphics2D (RoundedPanel, PrimaryButton, StepperButton, VectorIcons) dengan Anti-Aliasing
-  - DocumentListener untuk pencarian real-time & SwingUtilities.invokeLater untuk Event Dispatch Thread (EDT)
-- Placeholder ruang untuk menyisipkan screenshot halaman Login, Kasir, Pembayaran, dan Admin Menu.
+- Highlight implementasi UI:
+  - `CardLayout` pada `MainFrame` untuk navigasi cepat antar halaman
+  - Custom `Graphics2D` (`RoundedPanel`, `PrimaryButton`, `StepperButton`, `VectorIcons`) dengan Anti-Aliasing
+  - `DocumentListener` untuk pencarian real-time & `SwingUtilities.invokeLater` untuk Event Dispatch Thread (EDT)
+- Placeholder ruang untuk menyisipkan screenshot halaman Login, Kasir (dengan foto menu), Pembayaran, dan Admin Menu.
 
-Slide 11 — Kesimpulan & Penutup
+Slide 13 — Kesimpulan & Penutup
 - Judul: Kesimpulan
 - Poin ringkas:
-  - PesanYuk POS berhasil menerapkan seluruh prinsip OOP (Encapsulation, Abstraction, Inheritance, Polymorphism) secara fungsional.
-  - Arsitektur modular memisahkan UI, logika bisnis, model, dan penyimpanan file.
-  - Siap digunakan untuk operasional kasir restoran secara persisten dan aman dari kesalahan input.
+  - PesanYuk POS berhasil mengimplementasikan seluruh prinsip OOP (Encapsulation, Abstraction, Inheritance, Polymorphism) secara fungsional dan nyata di dalam kode.
+  - Arsitektur berlapis memisahkan UI, logika bisnis, model, exception, dan penyimpanan file.
+  - Fitur lengkap (alokasi meja Best-Fit, antrean pembayaran, foto menu, cetak struk) siap digunakan secara persisten.
 - Penutup: "Terima Kasih — Sesi Tanya Jawab & Demo Aplikasi"
 ```
 
@@ -396,44 +438,50 @@ Slide 11 — Kesimpulan & Penutup
 
 ## 9. Narasi Presentasi Lengkap (Opening hingga Penutup)
 
-Berikut adalah naskah narasi yang bisa langsung dibacakan saat presentasi dari **Slide 1 (Opening)** sampai **Slide 11 (Penutup)**, sudah dibagi sesuai giliran **3 anggota kelompok**:
+Berikut adalah naskah narasi yang bisa langsung dibacakan saat presentasi dari **Slide 1 (Opening)** sampai **Slide 13 (Penutup)**, sudah dibagi sesuai giliran **3 anggota kelompok**:
 
 ### Slide 1 — Opening / Cover *(Anggota 1)*
-> *"Assalamu'alaikum warahmatullahi wabarakatuh. Selamat pagi/siang Bapak/Ibu dosen dan teman-teman sekalian. Perkenalkan kami dari kelompok ... Program Studi D3 Teknik Informatika PSDKU Lamongan. Pada kesempatan kali ini, kami akan mempresentasikan Final Project Praktikum Pemrograman Berorientasi Objek (PBO) kami yang berjudul **PesanYuk POS** — sebuah aplikasi Point of Sale restoran berbasis Java Swing yang menerapkan prinsip-prinsip OOP secara menyeluruh."*
+> *"Assalamu'alaikum warahmatullahi wabarakatuh. Selamat pagi/siang Bapak/Ibu dosen dan teman-teman sekalian. Perkenalkan kami dari kelompok 6 Program Studi D3 Teknik Informatika PSDKU Lamongan. Pada kesempatan kali ini, kami akan mempresentasikan Final Project Praktikum Pemrograman Berorientasi Objek (PBO) kami yang berjudul **PesanYuk POS** — sebuah aplikasi Point of Sale restoran berbasis Java Swing yang menerapkan prinsip-prinsip OOP secara menyeluruh."*
 
 ### Slide 2 — Latar Belakang & Permasalahan *(Anggota 1)*
-> *"Mengapa kami membangun PesanYuk POS? Di restoran atau kafe skala kecil hingga menengah, masih banyak yang mencatat pesanan secara manual, menghitung pajak 10% secara terpisah, dan kesulitan memantau meja mana yang sedang terisi atau kosong. Selain itu, tanpa penyimpanan data yang baik, catatan transaksi bisa hilang ketika aplikasi ditutup. Oleh karena itu, kami merancang PesanYuk POS untuk mengotomatisasi alokasi meja, pencatatan pesanan pelanggan, pembayaran, hingga penyimpanan data secara persisten."*
+> *"Mengapa kami membangun PesanYuk POS? Di restoran atau kafe skala kecil hingga menengah, masih banyak yang mencatat pesanan secara manual, menghitung pajak 10% secara terpisah, dan kesulitan memantau meja mana yang sedang terisi atau kosong. Selain itu, tanpa penyimpanan data yang baik, catatan transaksi maupun pesanan aktif bisa hilang ketika aplikasi ditutup. Oleh karena itu, kami merancang PesanYuk POS untuk mengotomatisasi alokasi meja, pencatatan pesanan pelanggan, pembayaran, hingga penyimpanan data secara persisten."*
 
 ### Slide 3 — Fitur Utama Aplikasi *(Anggota 3)*
 > *"Aplikasi PesanYuk memiliki dua hak akses utama, yaitu **Kasir** dan **Admin**.  
-> Untuk **Kasir**, tersedia katalog menu berbentuk grid kartu lengkap dengan filter kategori dan pencarian real-time, alokasi meja otomatis sesuai jumlah tamu, keranjang pesanan dengan pilihan **level pedas** untuk makanan dan **ukuran S/M/L** untuk minuman sesuai keinginan pembeli, input **atas nama pemesan**, menu **Pembayaran** untuk memproses antrean pesanan yang belum dibayar (Tunai maupun QRIS) beserta cetak struk, serta menu **Riwayat**.  
-> Sedangkan untuk **Admin**, tersedia halaman **Kelola Menu** berbasis grid kartu dengan fitur tambah, edit, hapus, dan pembuatan **ID menu otomatis** (`M001`, `D001`, dst.), halaman **Kelola Meja**, serta **Riwayat Transaksi**."*
+> Untuk **Kasir**, tersedia katalog menu berbentuk grid kartu lengkap dengan foto menu asli dari `assets/menu/`, filter kategori dan pencarian real-time, alokasi meja otomatis sesuai jumlah tamu, keranjang pesanan dengan pilihan **level pedas** untuk makanan dan **ukuran S/M/L** untuk minuman sesuai keinginan pembeli, input **atas nama pemesan**, menu **Pembayaran** untuk memproses antrean pesanan yang belum dibayar (Tunai maupun QRIS) beserta cetak struk, serta menu **Riwayat**.  
+> Sedangkan untuk **Admin**, tersedia halaman **Kelola Menu** berbasis grid kartu dengan fitur tambah, edit, hapus, upload & preview foto menu, pembuatan **ID menu otomatis** (`M001`, `D001`, dst.), halaman **Kelola Meja**, serta **Riwayat Transaksi**."*
 
-### Slide 4 — Arsitektur Sistem (Layered Architecture) *(Anggota 1)*
+### Slide 4 — Implementasi: Lingkungan Pengembangan *(Anggota 1)*
+> *"Pada tahap implementasi, aplikasi ini dikembangkan menggunakan **Java SE (JDK)** secara native tanpa bergantung pada library eksternal pihak ketiga agar ringan dan portabel. Untuk antarmuka grafisnya kami memanfaatkan **Java Swing, AWT, Graphics2D, dan ImageIO**, sedangkan penyimpanannya menggunakan File Handling `.txt` serta manajemen versi dengan Git dan GitHub."*
+
+### Slide 5 — Implementasi: Struktur Program & Arsitektur Berlapis *(Anggota 1)*
 > *"Agar kode rapi dan mudah dikembangkan, kami menerapkan **Layered Architecture** atau arsitektur berlapis yang terbagi ke dalam beberapa package di folder `src/com/pesanyuk/`. Penamaan `com.pesanyuk` sendiri mengikuti konvensi standar domain terbalik di Java agar tidak terjadi bentrok nama class.  
 > Cara membaca alurnya adalah dari atas ke bawah: mulai dari `Main.java` sebagai entry point yang meluncurkan `MainFrame` di layer `gui`, lalu permintaan diteruskan ke layer `manager` untuk logika bisnis dan `util` (`FileHandler`) untuk penyimpanan file, kemudian diproses menggunakan objek-objek pada layer `model`, dan jika ada pelanggaran aturan maka akan ditangani oleh layer `exception`."*
 
-### Slide 5 — Alur Bisnis Sistem *(Anggota 2)*
+### Slide 6 — Alur Bisnis Sistem *(Anggota 2)*
 > *"Berikut adalah alur operasional PesanYuk dari pemesanan hingga pelunasan. Pertama, kasir memasukkan jumlah tamu dan mencari meja — sistem otomatis memilihkan meja kosong yang kapasitasnya paling pas, dan status meja langsung berubah menjadi terpakai. Kedua, kasir memilih menu, menyesuaikan level pedas atau ukuran sesuai permintaan customer, mengisi nama pemesan, lalu klik **Buat Pesanan**. Ketiga, pesanan masuk ke antrean menu **Pembayaran** — selama belum dibayar, meja tetap berstatus terpakai. Keempat, ketika customer membayar di menu Pembayaran melalui Tunai atau QRIS, transaksi dicatat ke riwayat, struk dicetak, dan meja otomatis dikosongkan kembali."*
 
-### Slide 6 — Implementasi OOP: Abstraction & Inheritance *(Anggota 1)*
-> *"Pada bagian model, kami menerapkan **Abstraction** dan **Inheritance** melalui `abstract class MenuItem` sebagai kelas induk. `MenuItem` memiliki atribut `private` seperti `id`, `nama`, dan `harga` yang dilindungi dengan **Encapsulation** dan validasi di constructor maupun setter. Class ini diwarisi oleh dua subclass, yaitu `Makanan` yang memiliki atribut `tingkatPedas` dan `Minuman` yang memiliki atribut `ukuran` (S, M, L)."*
+### Slide 7 — Implementasi Class, Object & Encapsulation *(Anggota 1)*
+> *"Pada implementasi **Class & Object**, aplikasi terdiri dari 39 file Java yang saling berinteraksi. Objek diinstansiasi dinamis menggunakan `new`, misalnya `Order` mengagregasi `OrderItem` dan berasosiasi dengan `Meja` serta `Transaksi`. Untuk **Encapsulation**, seluruh atribut di model bersifat `private` — termasuk `id`, `nama`, `harga`, dan `gambarPath` pada `MenuItem` — dan hanya diakses melalui getter dan setter tervalidasi agar nilai negatif atau kosong langsung ditolak."*
 
-### Slide 7 — Implementasi OOP: Polymorphism & Interface *(Anggota 1)*
+### Slide 8 — Implementasi Inheritance & Abstraction *(Anggota 1)*
+> *"Selanjutnya kami menerapkan **Abstraction** dan **Inheritance** melalui `abstract class MenuItem` sebagai kelas induk karena tidak ada menu yang tidak memiliki jenis. `MenuItem` mewajibkan subclass mengimplementasikan `hitungHarga(int qty)`, `getKategori()`, dan `getAtributKhusus()`. Class ini diwarisi oleh `Makanan` yang menambahkan atribut `tingkatPedas`, dan `Minuman` yang menambahkan atribut `ukuran` (S, M, L). Kami juga mendefinisikan `interface Pembayaran` sebagai kontrak pembayaran."*
+
+### Slide 9 — Implementasi Polymorphism *(Anggota 1)*
 > *"Konsep **Polymorphism** kami terapkan di dua tempat utama. Pertama, melalui *method overriding* pada `hitungHarga(int qty)`: pada `Makanan`, total harga langsung `harga * qty`, sedangkan pada `Minuman`, jika ukurannya `L` maka otomatis ada biaya tambahan Rp 3.000 per porsi. Kedua, melalui `interface Pembayaran` yang diimplementasikan oleh `PembayaranTunai` dan `PembayaranQRIS`. Di dalam `OrderManager.prosesBayar()`, sistem cukup memanggil `pembayaran.bayar(total)` secara polimorfik tanpa perlu membedakan jenis pembayarannya."*
 
-### Slide 8 — Exception Handling & Collection Framework *(Anggota 2)*
-> *"Untuk menjaga keandalan sistem, kami membuat 4 Custom Exception: `InputTidakValidException`, `MenuNotFoundException`, `TidakAdaMejaException` saat meja penuh, dan `UangKurangException` saat uang tunai kurang dari tagihan. Seluruhnya ditangani dengan blok `try-catch` agar aplikasi tidak crash. Untuk pengelolaan kumpulan objek, kami menggunakan `ArrayList` pada daftar menu, meja, pesanan aktif, dan riwayat, serta `LinkedHashMap` pada keranjang kasir agar urutan item yang dipilih tetap terjaga."*
+### Slide 10 — Implementasi Exception Handling & Collection Framework *(Anggota 2)*
+> *"Untuk menjaga keandalan sistem, kami membuat 4 Custom Exception: `InputTidakValidException`, `MenuNotFoundException`, `TidakAdaMejaException` saat meja penuh, dan `UangKurangException` saat uang tunai kurang dari tagihan. Seluruhnya ditangani dengan blok `try-catch` di GUI agar aplikasi tidak crash. Untuk **Collection Framework**, kami menggunakan `ArrayList` pada daftar menu, meja, pesanan aktif, dan riwayat; `LinkedHashMap` pada keranjang kasir agar urutan item tetap terjaga; serta `HashMap` (`IMAGE_CACHE`) di `UITheme` untuk caching gambar menu."*
 
-### Slide 9 — Fungsi Java & Persistensi Data (File Handling) *(Anggota 2)*
-> *"Agar data tidak hilang ketika program ditutup, kami mengimplementasikan **File Handling** di class `FileHandler.java` menggunakan `BufferedWriter` dan `BufferedReader`. Seluruh data disimpan di folder `data/` dalam 4 file: `menu.txt` untuk daftar menu, `meja.txt` untuk status meja, `pesanan_aktif.txt` untuk pesanan yang belum dibayar beserta pilihan pedas/ukurannya, dan `transaksi.txt` untuk riwayat transaksi lunas. Saat `MainFrame` dibuka kembali, method `inisialisasiData()` otomatis memuat keempat file tersebut."*
+### Slide 11 — Implementasi File Handling & Manajemen Foto Menu *(Anggota 2)*
+> *"Agar data tidak hilang ketika program ditutup, kami mengimplementasikan **File Handling** di class `FileHandler.java` menggunakan `BufferedWriter` dan `BufferedReader`. Seluruh data disimpan di folder `data/` dalam 4 file: `menu.txt` (termasuk path gambar), `meja.txt`, `pesanan_aktif.txt`, dan `transaksi.txt`. Selain itu, Admin dapat mengunggah foto menu via `JFileChooser` di `MenuFormDialog` yang disimpan ke `assets/menu/` dan dirender melalui `UITheme.drawMenuThumbnail()`."*
 
-### Slide 10 — Antarmuka GUI Modern & Live Demo *(Anggota 3)*
+### Slide 12 — Antarmuka GUI Modern & Live Demo *(Anggota 3)*
 > *"Untuk tampilan antarmuka, kami menggunakan **Java Swing** yang dikombinasikan dengan **Graphics2D** agar tampilannya modern dan responsif. `MainFrame` memakai `CardLayout` untuk berpindah antar halaman secara instan, `VectorIcons` menggambar seluruh ikon secara vektor agar tajam di semua sistem operasi, serta `DocumentListener` untuk fitur pencarian real-time. Sekarang mari kita lihat demo langsung aplikasinya."*  
-> *(Anggota 3 menjalankan `java -cp bin com.pesanyuk.Main`, lalu mendemokan: Login Kasir → Pilih Tamu & Cari Meja → Tambah Menu & Pilih Pedas/Ukuran → Buat Pesanan → Masuk Menu Pembayaran → Bayar & Cetak Struk → Cek Status Meja Kosong & Riwayat → Login Admin → Tambah/Edit Menu Auto-ID → Tutup & Buka Ulang Aplikasi untuk membuktikan data tersimpan).*
+> *(Anggota 3 menjalankan `java -cp bin com.pesanyuk.Main`, lalu mendemokan: Login Kasir → Pilih Tamu & Cari Meja → Tambah Menu & Pilih Pedas/Ukuran → Buat Pesanan → Masuk Menu Pembayaran → Bayar & Cetak Struk → Cek Status Meja Kosong & Riwayat → Login Admin → Tambah/Edit Menu Auto-ID & Upload Foto → Tutup & Buka Ulang Aplikasi untuk membuktikan data tersimpan).*
 
-### Slide 11 — Kesimpulan & Penutup *(Anggota 1)*
-> *"Sebagai kesimpulan, aplikasi **PesanYuk POS** telah berhasil mengimplementasikan seluruh prinsip utama OOP — mulai dari Encapsulation, Abstraction, Inheritance, Polymorphism, Exception Handling, Collection, hingga File Handling — ke dalam sistem kasir restoran yang nyata dan persisten.  
+### Slide 13 — Kesimpulan & Penutup *(Anggota 1)*
+> *"Sebagai kesimpulan, aplikasi **PesanYuk POS** telah berhasil mengimplementasikan seluruh prinsip utama OOP — mulai dari Class & Object, Encapsulation, Abstraction, Inheritance, Polymorphism, Exception Handling, Collection, hingga File Handling — ke dalam sistem kasir restoran yang nyata dan persisten.  
 > Demikian presentasi dan demo dari kelompok kami. Mohon maaf apabila ada kekurangan, selanjutnya kami buka sesi tanya jawab. Wassalamu'alaikum warahmatullahi wabarakatuh."*
 
 

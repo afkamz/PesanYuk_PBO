@@ -10,3 +10,4 @@ D005;Minuman;Air Mineral;4000;M;
 D006;Minuman;Jus Alpukat Kocok;15000;L;
 M007;Makanan;kwetiau sosis;27000;Biasa;assets/menu/M007.jpg
 M008;Makanan;Ayam Taliwang;30000;Sedang;assets/menu/M008.jpg
+M009;Makanan;Sate Padang;18000;Biasa;assets/menu/M009.jpg
