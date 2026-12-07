@@ -4,3 +4,5 @@ TRX-20261205-003;2026-12-05 00:37:16;1;2;72600;Tunai;Metode: Tunai | Diterima: R
 TRX-20261205-004;2026-12-05 00:43:46;2;1;51700;Tunai;Metode: Tunai | Diterima: Rp 51,700 | Kembalian: Rp 0;kkk
 TRX-20261205-005;2026-12-05 00:43:49;3;1;27500;Tunai;Metode: Tunai | Diterima: Rp 27,500 | Kembalian: Rp 0;mm
 TRX-20261205-006;2026-12-05 00:50:09;1;2;103400;Tunai;Metode: Tunai | Diterima: Rp 150,000 | Kembalian: Rp 46,600;hikam
+TRX-20261207-007;2026-12-07 17:33:55;3;4;151800;Tunai;Metode: Tunai | Diterima: Rp 151,800 | Kembalian: Rp 0;reja
+TRX-20261207-008;2026-12-07 17:47:16;2;1;58300;Tunai;Metode: Tunai | Diterima: Rp 58,300 | Kembalian: Rp 0;mm
